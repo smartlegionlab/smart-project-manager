@@ -1,158 +1,99 @@
 # Smart Project Manager
 
----
+Desktop application for project and task management. Python 3, PyQt5, local JSON storage.
 
-## Overview
+Projects contain tasks, tasks contain subtasks. Ideas are standalone notes stored alongside them. Progress is computed from completed tasks and subtasks.
 
-**Smart Project Manager** is a desktop application for comprehensive project and task management, built with Python and PyQt5. It provides a hierarchical system for organizing projects, tasks, and subtasks, featuring automatic progress tracking and a dark-themed user interface.
-
-*   **Author:** Alexander Suvorov
-*   **GitHub:** [smartlegionlab](https://github.com/smartlegionlab)
-
----
+* Author: Alexander Suvorov
+* GitHub: [smartlegionlab](https://github.com/smartlegionlab)
 
 [![GitHub release (latest by date)](https://img.shields.io/github/v/release/smartlegionlab/smart-project-manager)](https://github.com/smartlegionlab/smart-project-manager/)
 ![GitHub top language](https://img.shields.io/github/languages/top/smartlegionlab/smart-project-manager)
 [![GitHub](https://img.shields.io/github/license/smartlegionlab/smart-project-manager)](https://github.com/smartlegionlab/smart-project-manager/blob/master/LICENSE)
-[![GitHub stars](https://img.shields.io/github/stars/smartlegionlab/smart-project-manager?style=social)](https://github.com/smartlegionlab/smart-project-manager/stargazers)
-[![GitHub forks](https://img.shields.io/github/forks/smartlegionlab/smart-project-manager?style=social)](https://github.com/smartlegionlab/smart-project-manager/network/members)
-
----
 
 ## Screenshot
 
 ![Smart Project Manager](https://github.com/smartlegionlab/smart-project-manager/blob/master/data/images/smart-project-manager.png)
 
----
-
 ## Features
 
-### Three-Pane Splitter Workspace
-*   Left pane: project list on top, ideas list below, separated by a draggable splitter
-*   Top-right: project card with status, counters and overall progress
-*   Bottom-right, two panes side by side: task list and the selected task with its subtasks
-*   Splitter handles are resizable; panes never collapse completely
-*   Each pane has a strict uppercase label (`PROJECTS`, `IDEAS`, `PROJECT`, `TASKS`, `TASK`, `SUBTASKS`) with a live counter in parentheses
+Workspace, left column:
 
-### Search
-*   Dedicated search box in the `PROJECTS` pane, filters by project name and description
-*   Dedicated search box in the `IDEAS` pane, filters by idea text
-*   Dedicated search box in the `TASKS` pane, filters by task title and description
-*   Dedicated search box in the `SUBTASKS` pane, filters by subtask title
-*   Search is case-insensitive and matches substrings
-*   Each search box has a built-in clear button
-*   Searches are independent of each other, so you can narrow down projects, then tasks, then subtasks
-*   Selection is preserved across CRUD operations, even if the current project or task is temporarily filtered out
+* `PROJECTS` list on top, `IDEAS` list below, separated by a vertical splitter
+* Both lists have a header counter, a search box and a context menu
 
-### Sorting
-*   Projects are always shown ordered by creation time, oldest first
-*   Tasks inside a project are always shown ordered by creation time, oldest first
-*   Subtasks inside a task are always shown ordered by creation time, oldest first
-*   Ideas are always shown ordered by creation time, newest first
-*   Manual ordering is not supported at the moment
+Workspace, right column:
 
-### Project Management
-*   Create, edit and delete projects with name, optional description, optional author, and optional link
-*   Both the author and the link can be set during creation and edited later
-*   Author is limited to 50 characters and validated with a live counter
-*   Link input is validated: a scheme (for example `https://`) is required
-*   Project name is limited to 100 characters and description to 2000 characters, with live counters
-*   Full CRUD for projects via context menu, Edit menu, and the project card buttons
+* `PROJECT` card: name, author, description, link, status, progress bar, counters
+* `TASKS` list next to the selected `TASK` card and its `SUBTASKS` list
+* Splitter handles are draggable. Panes do not collapse to zero height or width
 
-### Task Management
-*   Task list with inline visual state (status dot, title, priority, progress, due date)
-*   Create, edit and delete tasks
-*   Task title limited to 100 characters and description to 2000 characters, with live counters
-*   Task completion is manual: toggle the task yourself, subtask completion does not auto-complete the parent
-*   Clear completed tasks with the `Clear Completed (N)` button in the TASKS pane
-*   Toggle completion, edit and delete directly from the task list context menu or the task header
+Data model:
 
-### Subtasks
-*   Simplified subtasks: title and priority only
-*   Subtask title limited to 100 characters, with a live counter
-*   Mark as completed with a checkbox on the row, or via context menu
-*   Create, edit and delete subtasks
-*   Subtask completion does not change the parent task status
+* Project: name, optional description, author, link
+* Task: title, description, priority, due date, completion state
+* Subtask: title, priority, completion state
+* Idea: text and creation date. No priority, due date or completion state
 
-### Ideas
-*   Short standalone notes for the future: plain text plus a creation date
-*   An idea is neither a task nor a subtask and has no priority, due date or completion state
-*   Idea text limited to 500 characters, with a live counter
-*   Create, edit and delete ideas from the pane header, the context menu, or the `File` and `Edit` menus
-*   Double-click a row to edit it
-*   The `IDEAS` pane sits under `PROJECTS` in the left column and is resizable
+Limits, enforced with live counters in the dialogs:
 
-### Progress Tracking & Statistics
-*   Per-project progress bar in the project card
-*   Per-task progress based on subtasks
-*   Compact global statistics panel in the status bar (always visible): projects, tasks, subtasks, ideas, and completion rates
+| Field               | Limit           |
+|---------------------|-----------------|
+| Project name        | 100 characters  |
+| Project description | 2000 characters |
+| Project author      | 50 characters   |
+| Task title          | 100 characters  |
+| Task description    | 2000 characters |
+| Subtask title       | 100 characters  |
+| Idea text           | 500 characters  |
 
-### Export
-*   Export the entire dataset to a JSON file (`File -> Export...`, `Ctrl+Shift+S`)
-*   Import a JSON file back (`File -> Import...`, `Ctrl+I`) with automatic temporary backup
-*   Export a single project to a Markdown document (`File -> Export Project to Markdown...`, `Ctrl+Shift+M`), or via the project context menu
-*   The Markdown document includes the project name, author, description, link, creation and update dates, progress, status, all tasks with their fields, and all subtasks in a readable hierarchy
+Behavior:
 
-### User Interface
-*   Dark theme optimized for extended use
-*   No decorative borders, only subtle background separation between panes
-*   Flat buttons, uppercase panel headers with live counters
-*   Context menus everywhere for CRUD actions
-*   Built-in Help, About and Keyboard Shortcuts dialogs accessible from the Help menu
+* Project links must include a scheme, for example `https://`
+* Task completion is manual. Subtask completion does not complete the parent task
+* Subtask completion is independent of the parent task state
+* `Clear Completed (N)` deletes completed tasks of the current project after confirmation
+* Search is case-insensitive, matches substrings, and is independent per pane
+* Panel counters show totals, not filtered counts
+* Selection of project and task survives every create, update and delete operation
+* Ideas are sorted newest first, projects, tasks and subtasks oldest first
+* Manual ordering is not supported
 
-### Data Persistence
-*   Automatic saving to `~/.smart_project_manager/projects.json`
-*   JSON-based storage for projects, tasks, subtasks and ideas
-*   Data loaded automatically on application startup
+Storage and exchange:
 
-### Stable Selection
-*   Selection in all three lists is preserved across any CRUD operation
-*   Programmatic selection updates do not emit change signals
-*   A single reload path restores project, task and subtask selection consistently
-
----
+* Data is saved automatically to `~/.smart_project_manager/projects.json`
+* JSON export and import of the whole dataset, Markdown export of a single project
+* Import creates a temporary backup of the current file and removes it on success
 
 ## Requirements
 
-*   Python 3.7 or higher
-*   Git (only for the installer)
-*   curl (only for the installer)
-*   PyQt5
-
----
+* Python 3.7 or newer
+* PyQt5, pinned in `requirements.txt`:
+  * `PyQt5==5.15.9`
+  * `PyQt5-Qt5==5.15.18`
+  * `PyQt5_sip==12.17.2`
+* `git` for `install.sh`
+* `curl` to download the installer script
+* Linux with a `.desktop` capable desktop environment for menu entries and shortcuts
 
 ## Installation
 
-There are **two independent ways** to use this application:
+Two independent options. Pick one.
 
-*   **Run from source** - clone the repo, create a virtual environment, launch manually. Nothing is installed system-wide.
-*   **Install system-wide** - one command creates a menu entry. Desktop shortcut is opt-in.
-
-Choose one. They are not meant to be combined.
-
-### Option 1 - Run from Source (no system install)
-
-Use this if you just want to try the app or run it manually from a folder.
+### Run from source
 
 ```bash
-# 1. Clone the repository
 git clone https://github.com/smartlegionlab/smart-project-manager.git
 cd smart-project-manager
 
-# 2. Create a virtual environment
 python3 -m venv venv
-
-# 3. Activate it
 source venv/bin/activate
-
-# 4. Install dependencies
 pip install -r requirements.txt
 
-# 5. Launch the app
 python app.py
 ```
 
-To run it again later:
+Later runs:
 
 ```bash
 cd smart-project-manager
@@ -160,64 +101,51 @@ source venv/bin/activate
 python app.py
 ```
 
-Nothing is installed system-wide. The app runs from this folder.
+Nothing is installed outside the repository directory.
 
-### Option 2 - Install System-Wide (recommended)
-
-Use this if you want the app in your application menu.
-
-#### One-command install
+### System-wide install
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/smartlegionlab/smart-project-manager/master/install.sh | bash
 ```
 
-**What the installer does:**
+The script:
 
-1. Downloads the source code from GitHub.
-2. Installs the application to `~/.local/share/smart-project-manager/`.
-   No root, no sudo - everything lives inside your home directory.
-3. Creates a dedicated Python virtual environment at `~/.local/share/smart-project-manager/venv/` and installs dependencies into it.
-4. Registers the app in your desktop environment by creating `~/.local/share/applications/smart-project-manager.desktop`.
-5. Refreshes the desktop database so the menu entry appears without a full re-login on most systems.
+1. Clones the repository into a temporary directory.
+2. Copies the sources to `~/.local/share/smart-project-manager/`.
+3. Creates a virtual environment at `~/.local/share/smart-project-manager/venv/` and installs `requirements.txt` into it.
+4. Writes `~/.local/share/applications/smart-project-manager.desktop`.
+5. Runs `update-desktop-database` when available.
 
-**Launch after install:**
-*   Application menu -> **Smart Project Manager**
+No root or sudo is used. Launch from the application menu.
 
-**Desktop shortcut (opt-in):**
-
-By default, no Desktop shortcut is created. This is intentional - on GNOME (default on Ubuntu), desktop icons are hidden by default, which would make a shortcut invisible and confusing.
-
-To also create a Desktop shortcut during install, pass the `SPM_CREATE_DESKTOP_SHORTCUT=1` environment variable to **bash** - the second command in the pipeline:
+Desktop shortcut is opt-in. Pass the variable to `bash`, not to `curl`:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/smartlegionlab/smart-project-manager/master/install.sh | SPM_CREATE_DESKTOP_SHORTCUT=1 bash
 ```
-
-Or export it first, then run the normal installer:
 
 ```bash
 export SPM_CREATE_DESKTOP_SHORTCUT=1
 curl -fsSL https://raw.githubusercontent.com/smartlegionlab/smart-project-manager/master/install.sh | bash
 ```
 
-> **Note:** Writing `SPM_CREATE_DESKTOP_SHORTCUT=1 curl ... | bash` does **not** work - in a shell pipeline, an environment variable prefix applies only to the command on the **left** side of the `|`. The variable never reaches `bash`, which is on the right side. Pass it to `bash` directly, or `export` it beforehand.
+`SPM_CREATE_DESKTOP_SHORTCUT=1 curl ... | bash` has no effect: in a pipeline the prefix applies to the left command, so `bash` never sees the variable.
 
-**Notes:**
-*   On GNOME (default on Ubuntu), desktop icons may be hidden by default. Enable Desktop Icons in GNOME Tweaks to see the shortcut.
-*   The Desktop shortcut may show an **"Unsecured Application Launcher"** warning. Right-click -> **Allow Launching** (one-time action).
-*   If the menu entry does not appear immediately, log out and back in.
+Installer notes:
 
-#### Alternative - install from a cloned repo
+* GNOME hides desktop icons by default. Enable Desktop Icons in GNOME Tweaks to see the shortcut
+* The shortcut may show "Unsecured Application Launcher". Use right-click, Allow Launching, once
+* If the menu entry is missing, log out and log in again
 
-If you already cloned the repository, you can run the installer locally:
+Install from a cloned repository:
 
 ```bash
 cd smart-project-manager
 ./install.sh
 ```
 
-It works the same way. It ignores any local `venv/` and creates its own under `~/.local/share/smart-project-manager/venv/`.
+The installer ignores a local `venv/` and creates its own under `~/.local/share/smart-project-manager/venv/`.
 
 ### Uninstall
 
@@ -225,202 +153,147 @@ It works the same way. It ignores any local `venv/` and creates its own under `~
 curl -fsSL https://raw.githubusercontent.com/smartlegionlab/smart-project-manager/master/uninstall.sh | bash
 ```
 
-**What the uninstaller removes:**
-*   `~/.local/share/smart-project-manager/` - the application and its venv
-*   `~/.local/share/applications/smart-project-manager.desktop` - the menu entry
-*   `~/Desktop/smart-project-manager.desktop` - the Desktop shortcut (if present)
+Removed:
 
-**What the uninstaller never touches:**
-*   `~/.smart_project_manager/projects.json` - your projects, tasks, subtasks and ideas. It is your data. Only you decide what to do with it.
+* `~/.local/share/smart-project-manager/`
+* `~/.local/share/applications/smart-project-manager.desktop`
+* `~/Desktop/smart-project-manager.desktop`, if present
 
-If you want to remove your data as well, run after uninstall:
+Kept:
+
+* `~/.smart_project_manager/projects.json`
+
+Remove the data manually:
 
 ```bash
 rm -rf ~/.smart_project_manager
 ```
 
-### Installation Paths
+### Paths
 
-| Item                       | Path                                                              |
-|----------------------------|-------------------------------------------------------------------|
-| Application files          | `~/.local/share/smart-project-manager/`                           |
-| Virtual environment        | `~/.local/share/smart-project-manager/venv/`                      |
-| Application menu entry     | `~/.local/share/applications/smart-project-manager.desktop`       |
-| Desktop shortcut (opt-in)  | `~/Desktop/smart-project-manager.desktop`                         |
-| User data (projects)       | `~/.smart_project_manager/projects.json`                          |
+| Item                     | Path                                                        |
+|--------------------------|-------------------------------------------------------------|
+| Application files        | `~/.local/share/smart-project-manager/`                     |
+| Virtual environment      | `~/.local/share/smart-project-manager/venv/`                |
+| Menu entry               | `~/.local/share/applications/smart-project-manager.desktop` |
+| Desktop shortcut, opt-in | `~/Desktop/smart-project-manager.desktop`                   |
+| User data                | `~/.smart_project_manager/projects.json`                    |
 
----
+## Usage
 
-## How to Use
+### First steps
 
-### Getting Started
-1.  **Create a project:** `File -> New Project` (`Ctrl+N`) or the **+ New** button in the `PROJECTS` pane. Enter a name and, optionally, a description, author and link.
-2.  **Select a project:** click it in the `PROJECTS` list on the left. The project card in the top-right and the task list in the bottom-left update automatically.
-3.  **Create a task:** with a project selected, use `File -> New Task` (`Ctrl+T`) or the **+ Add** button in the `TASKS` pane.
-4.  **Select a task:** click it in the `TASKS` list. The `TASK` header and the `SUBTASKS` list update automatically.
-5.  **Create a subtask:** with a task selected, use `File -> New Subtask` (`Ctrl+Shift+T`) or the **+ Add** button in the `SUBTASKS` pane. Fill in title and priority.
-6.  **Capture an idea:** use `File -> New Idea` (`Ctrl+Shift+I`) or the **+ Add** button in the `IDEAS` pane under the project list. Enter a short note - it is saved with today's date.
-
-### Workspace Layout
-
-*   The window is split into three logical areas, each with its own header.
-*   The vertical splitter on the left separates the project list from the workspace.
-*   The left column is split vertically into the project list (top) and the ideas list (bottom).
-*   The workspace is split vertically into the project card (top) and the task/subtask area (bottom).
-*   The task/subtask area is split horizontally into the task list (left) and the selected task with its subtasks (right).
-*   All splitter handles are draggable. Panes never collapse completely, so you cannot accidentally hide the project list or the task list.
+1. `File -> New Project` (`Ctrl+N`) or `+ New` in `PROJECTS`. Name is required, description, author and link are optional.
+2. Select the project. The `PROJECT` card and the `TASKS` list update.
+3. `File -> New Task` (`Ctrl+T`) or `+ Add` in `TASKS`. Set title, description, priority, due date.
+4. Select the task. The `TASK` card and the `SUBTASKS` list update.
+5. `File -> New Subtask` (`Ctrl+Shift+T`) or `+ Add` in `SUBTASKS`. Set title and priority.
+6. `File -> New Idea` (`Ctrl+Shift+I`) or `+ Add` in `IDEAS`. Enter text, the creation date is set automatically.
 
 ### Search
 
-Each pane has its own search box:
+| Pane       | Matches                                   |
+|------------|-------------------------------------------|
+| `PROJECTS` | name, description                         |
+| `IDEAS`    | text                                      |
+| `TASKS`    | title, description of the current project |
+| `SUBTASKS` | title of the current task                 |
 
-*   **PROJECTS** - filters projects by name and description
-*   **IDEAS** - filters ideas by text
-*   **TASKS** - filters tasks of the current project by title and description
-*   **SUBTASKS** - filters subtasks of the current task by title
+Each box has a clear button. Filters do not affect panel counters.
 
-Search is case-insensitive, matches substrings, and each box has a built-in clear button. Searches are independent, so you can combine them to narrow the workspace. Panel counters (`PROJECTS (N)`, `IDEAS (N)`, `TASKS (N)`, `SUBTASKS (N)`) always show the total count, not the filtered count.
+### Editing and deletion
 
-### Sorting
+Projects:
 
-*   Projects are ordered by creation time, oldest first.
-*   Tasks inside a project are ordered by creation time, oldest first.
-*   Subtasks inside a task are ordered by creation time, oldest first.
-*   Manual ordering is not supported.
+* Context menu in the list
+* `Edit -> Edit Project` (`Ctrl+E`), `Edit -> Delete Project` (`Ctrl+D`)
+* `Edit` and `Delete` buttons on the project card
 
-### Projects
+Tasks:
 
-*   Name is limited to 100 characters and description to 2000 characters. Both have live counters in the dialog.
-*   Author is optional, limited to 50 characters, with a live counter in the dialog.
-*   The optional link is validated: a scheme such as `https://` is required.
-*   Both author and link can be set during creation and edited later.
-*   The project card shows the name, author (`Author: ...` or `Author: Not specified`), description, optional link, status badge, and five tiles: `TASKS`, `SUBTASKS`, `PROGRESS`, `CREATED`, `UPDATED`.
-*   Full CRUD: context menu in the project list, `Edit -> Edit Project` (`Ctrl+E`), `Edit -> Delete Project` (`Ctrl+D`), and the `Edit` / `Delete` buttons on the project card.
-*   Right-click a project and choose **Export to Markdown...** to save it as a Markdown document.
+* Context menu in the list, including `Mark as Complete` and `Mark as Pending`
+* `Edit -> Edit Task` (`Ctrl+Shift+E`), `Edit -> Delete Task` (`Ctrl+Shift+D`)
+* Toggle, edit and delete buttons in the `TASK` card
 
-### Tasks
+Subtasks:
 
-*   Title is limited to 100 characters and description to 2000 characters. Both have live counters in the dialog.
-*   The task list shows a status dot, the title, the priority, the progress and the due date.
-*   Task completion is manual. Click the toggle button in the `TASK` header, or right-click in the list and choose `Mark as Complete` / `Mark as Pending`. Subtask completion does not auto-complete the parent task.
-*   The `Clear Completed (N)` button in the `TASKS` pane removes all completed tasks in the current project after a confirmation prompt.
-*   Full CRUD: context menu in the task list, `Edit -> Edit Task` (`Ctrl+Shift+E`), `Edit -> Delete Task` (`Ctrl+Shift+D`), and the buttons in the `TASK` header.
+* Checkbox on the row, context menu
+* `+ Add` in the `SUBTASKS` header
 
-### Subtasks
+Ideas:
 
-*   Subtasks are simplified: title and priority only.
-*   Title is limited to 100 characters, with a live counter in the dialog.
-*   Mark a subtask complete with the checkbox on the row, or via the context menu.
-*   Full CRUD: context menu in the `SUBTASKS` list, or **+ Add** in the `SUBTASKS` pane header.
-*   Subtask completion does not change the parent task status.
+* `+ Add` in the `IDEAS` header, double-click a row
+* Context menu, `Edit -> Edit Idea` (`Ctrl+Alt+E`), `Edit -> Delete Idea` (`Ctrl+Alt+R`)
 
-### Export
+### Export and import
 
-*   **Export to JSON:** `File -> Export...` (`Ctrl+Shift+S`) writes the whole dataset (projects, tasks, subtasks) to a single JSON file.
-*   **Export project to Markdown:** `File -> Export Project to Markdown...` (`Ctrl+Shift+M`), or right-click a project in the list and choose **Export to Markdown...**. Saves the selected project as a readable `.md` document with name, author, description, link, dates, progress, status, all tasks and their subtasks.
+* `File -> Export...` (`Ctrl+Shift+S`) writes projects, tasks, subtasks and ideas to one JSON file
+* `File -> Import...` (`Ctrl+I`) replaces the current dataset. A temporary backup of the current file is created first
+* `File -> Export Project to Markdown...` (`Ctrl+Shift+M`), or the project context menu, writes one `.md` file
 
-### Stable Selection
+The Markdown document contains project name, author, description, link, creation and update dates, progress, status, all tasks with their fields and all subtasks. Export does not modify stored data.
 
-Selection in the three lists is preserved across every CRUD operation. For example:
+### Desktop integration
 
-*   Select a project, select a task, then create a new subtask. The task and project selections stay in place.
-*   Select a project, select a task, switch to another project, then come back. The previously selected task is restored.
-*   Toggle a task or subtask. The corresponding row remains selected.
+Available on Linux in the application menu: `File -> Create Desktop Entry`.
 
-This works because:
+Targets:
 
-*   Programmatic selection updates do not emit change signals.
-*   A single reload path restores project, task, and subtask selection consistently.
+* Application menu: `~/.local/share/applications/`
+* Desktop: `~/Desktop/`
 
----
+The generated `.desktop` file points to the running instance and uses the application icon when present. Permissions are set automatically. After creating a menu entry, log out and back in, or restart the desktop. A desktop shortcut may require Allow Launching once.
 
-### Desktop Integration (Linux)
+An entry created by `install.sh` points to `~/.local/share/smart-project-manager/`, not to a working copy.
 
-> **Note:** If you installed the app via `install.sh`, the application menu entry is already created automatically. The in-app option described below is useful when you run the app manually from a custom location, or when you want to add a Desktop shortcut on demand. It is also the recommended way for development: it creates a shortcut pointing to the **currently running instance** (your working copy), not to a copy under `~/.local/share/`.
+### Keyboard shortcuts
 
-**Creating Application Shortcuts:**
+| Shortcut       | Action                             |
+|----------------|------------------------------------|
+| `Ctrl+N`       | New project                        |
+| `Ctrl+T`       | New task in the current project    |
+| `Ctrl+Shift+T` | New subtask in the current task    |
+| `Ctrl+Shift+I` | New idea                           |
+| `Ctrl+E`       | Edit current project               |
+| `Ctrl+D`       | Delete current project             |
+| `Ctrl+Shift+E` | Edit current task                  |
+| `Ctrl+Shift+D` | Delete current task                |
+| `Ctrl+Alt+E`   | Edit selected idea                 |
+| `Ctrl+Alt+R`   | Delete selected idea               |
+| `Ctrl+I`       | Import JSON                        |
+| `Ctrl+Shift+S` | Export JSON                        |
+| `Ctrl+Shift+M` | Export current project to Markdown |
+| `F5`           | Refresh view                       |
+| `F1`           | Open help                          |
+| `Ctrl+/`       | Show keyboard shortcuts dialog     |
+| `Ctrl+A`       | Open about                         |
+| `Ctrl+Q`       | Exit application                   |
 
-The application allows you to create desktop entries directly from the menu:
+## Data storage
 
-1. **Go to File -> Create Desktop Entry**
-2. **Choose locations:**
-   *   Application Menu (`~/.local/share/applications/`) - adds to system app menu
-   *   Desktop (`~/Desktop/`) - creates shortcut on desktop
-3. **Click "Create Entry"**
+| Item                             | Path                                     |
+|----------------------------------|------------------------------------------|
+| Projects, tasks, subtasks, ideas | `~/.smart_project_manager/projects.json` |
 
-**What happens:**
-*   Creates `.desktop` file(s) with proper configuration
-*   Sets executable permissions automatically
-*   Uses application icon if available
+Format notes:
 
-**After creation:**
-*   **Application Menu**: log out and back in (or restart desktop) for the entry to appear
-*   **Desktop shortcut**: may show "Unsecured Application Launcher" warning
-    *   Right-click on shortcut -> "Allow Launching" or "Trust"
-    *   This is a one-time security confirmation
-
-**Note:** this feature is only available on Linux systems with desktop environments that support `.desktop` files (GNOME, KDE, XFCE, etc.).
-
----
-
-### Keyboard Shortcuts
-
-| Shortcut         | Action                                |
-|------------------|---------------------------------------|
-| `Ctrl+N`         | New project                           |
-| `Ctrl+T`         | New task in the current project       |
-| `Ctrl+Shift+T`   | New subtask in the current task       |
-| `Ctrl+Shift+I`   | New idea                              |
-| `Ctrl+E`         | Edit current project                  |
-| `Ctrl+D`         | Delete current project                |
-| `Ctrl+Shift+E`   | Edit current task                     |
-| `Ctrl+Shift+D`   | Delete current task                   |
-| `Ctrl+Alt+E`     | Edit selected idea                    |
-| `Ctrl+Alt+R`     | Delete selected idea                  |
-| `Ctrl+I`         | Import JSON                           |
-| `Ctrl+Shift+S`   | Export JSON                           |
-| `Ctrl+Shift+M`   | Export current project to Markdown    |
-| `F5`             | Refresh view                          |
-| `F1`             | Open help                             |
-| `Ctrl+/`         | Show keyboard shortcuts dialog        |
-| `Ctrl+A`         | Open about                            |
-| `Ctrl+Q`         | Exit application                      |
-
----
-
-## Data Storage
-
-| Item           | Path                                                       |
-|----------------|------------------------------------------------------------|
-| Projects       | `~/.smart_project_manager/projects.json`                   |
-
-### Data Format Notes
-
-*   `projects` entries may contain `link` (optional string) and `author` (optional string, up to 50 characters).
-*   `subtasks` entries contain only `id`, `title`, `priority`, `completed`, `task_id`, `project_id`, and timestamps.
-*   Older data files with `labels` on tasks still load correctly; the `labels` field is ignored on import.
-*   Older data files with `task_order` on projects still load correctly; the `task_order` field is ignored. Manual task ordering is not supported.
-*   Older data files without `author` load correctly; the project gets `author = null` and the UI shows `Author: Not specified`.
-*   Exports from this version no longer include `labels` or `task_order` in the data.
-*   Markdown export is read-only and does not affect the stored JSON data.
-
----
+* Top-level keys: `projects`, `tasks`, `subtasks`, `ideas`. All are objects keyed by id
+* `projects` entries may contain `link` and `author`. Both are optional, `author` is limited to 50 characters
+* `subtasks` entries contain `id`, `title`, `priority`, `completed`, `task_id`, `project_id` and timestamps
+* Files with `labels` on tasks load correctly, the field is ignored
+* Files with `task_order` on projects load correctly, the field is ignored. Manual ordering is not supported
+* Files without `author` load correctly, the author is `null` and the UI shows `Author: Not specified`
+* Files without an `ideas` key load correctly, the ideas list starts empty
+* Export no longer writes `labels` or `task_order`
 
 ## License
 
-This project is licensed under the **BSD 3-Clause License**. See the [`LICENSE`](LICENSE) file in the project repository for full details.
+BSD 3-Clause License. See [LICENSE](LICENSE).
 
----
-
-**Copyright (c) 2026, Alexander Suvorov. All rights reserved.**
-
----
+Copyright (c) 2026, Alexander Suvorov. All rights reserved.
 
 ## Disclaimer
 
-**By using this software, you agree to the full disclaimer terms.**
+The software is provided "AS IS", without warranty. You assume all risks.
 
-**Summary:** Software provided "AS IS" without warranty. You assume all risks.
-
-**Full legal disclaimer:** See [DISCLAIMER.md](https://github.com/smartlegionlab/smart-project-manager/blob/master/DISCLAIMER.md)
-
+Full terms: [DISCLAIMER.md](https://github.com/smartlegionlab/smart-project-manager/blob/master/DISCLAIMER.md)
