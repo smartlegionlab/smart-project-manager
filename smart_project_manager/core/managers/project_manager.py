@@ -2,6 +2,7 @@
 import os
 from typing import Dict, List, Optional
 
+from smart_project_manager.core.models.idea import Idea
 from smart_project_manager.core.models.project import Project
 from smart_project_manager.core.models.subtask import SubTask
 from smart_project_manager.core.models.task import Task
@@ -21,6 +22,7 @@ class ProjectManager:
         self.projects: Dict[str, Project] = {}
         self.tasks: Dict[str, Task] = {}
         self.subtasks: Dict[str, SubTask] = {}
+        self.ideas: Dict[str, Idea] = {}
 
         self.load_data()
 
@@ -31,7 +33,8 @@ class ProjectManager:
             empty_data = {
                 'projects': {},
                 'tasks': {},
-                'subtasks': {}
+                'subtasks': {},
+                'ideas': {}
             }
             save_json(self.data_file, empty_data)
             print(f"Created new data file: {self.data_file}")
@@ -54,11 +57,17 @@ class ProjectManager:
             subtask = SubTask.from_dict(subtask_data)
             self.subtasks[subtask.id] = subtask
 
+        self.ideas = {}
+        for idea_data in data.get('ideas', {}).values():
+            idea = Idea.from_dict(idea_data)
+            self.ideas[idea.id] = idea
+
     def save_data(self):
         data = {
             'projects': {project_id: project.to_dict() for project_id, project in self.projects.items()},
             'tasks': {task_id: task.to_dict() for task_id, task in self.tasks.items()},
-            'subtasks': {subtask_id: subtask.to_dict() for subtask_id, subtask in self.subtasks.items()}
+            'subtasks': {subtask_id: subtask.to_dict() for subtask_id, subtask in self.subtasks.items()},
+            'ideas': {idea_id: idea.to_dict() for idea_id, idea in self.ideas.items()}
         }
         save_json(self.data_file, data)
 
@@ -101,6 +110,34 @@ class ProjectManager:
         projects = list(self.projects.values())
         projects.sort(key=lambda p: p.created_at or "")
         return projects
+
+    def create_idea(self, text: str) -> Idea:
+        idea = Idea(text=text)
+        self.ideas[idea.id] = idea
+        self.save_data()
+        return idea
+
+    def get_idea(self, idea_id: str) -> Optional[Idea]:
+        return self.ideas.get(idea_id)
+
+    def update_idea(self, idea_id: str, **kwargs):
+        idea = self.get_idea(idea_id)
+        if idea:
+            for key, value in kwargs.items():
+                if hasattr(idea, key):
+                    setattr(idea, key, value)
+            idea.updated_at = format_datetime()
+            self.save_data()
+
+    def delete_idea(self, idea_id: str):
+        if idea_id in self.ideas:
+            del self.ideas[idea_id]
+            self.save_data()
+
+    def get_all_ideas(self) -> List[Idea]:
+        ideas = list(self.ideas.values())
+        ideas.sort(key=lambda i: i.created_at or "", reverse=True)
+        return ideas
 
     def create_task(self, title: str, project_id: str, priority: int = 3,
                     description: Optional[str] = None,
@@ -213,6 +250,7 @@ class ProjectManager:
         total_projects = len(self.projects)
         total_tasks = len(self.tasks)
         total_subtasks = len(self.subtasks)
+        total_ideas = len(self.ideas)
 
         completed_tasks = sum(1 for task in self.tasks.values() if task.completed)
         completed_subtasks = sum(1 for subtask in self.subtasks.values() if subtask.completed)
@@ -221,6 +259,7 @@ class ProjectManager:
             'projects': total_projects,
             'tasks': total_tasks,
             'subtasks': total_subtasks,
+            'ideas': total_ideas,
             'completed_tasks': completed_tasks,
             'completed_subtasks': completed_subtasks,
             'task_completion_rate': (completed_tasks / total_tasks * 100) if total_tasks > 0 else 0,

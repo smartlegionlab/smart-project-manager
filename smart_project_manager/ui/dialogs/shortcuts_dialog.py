@@ -74,6 +74,15 @@ class ShortcutsDialog(QDialog):
         ))
 
         content_layout.addWidget(self._make_section(
+            "IDEAS",
+            [
+                ("Ctrl+Shift+I", "New idea"),
+                ("Ctrl+Alt+E", "Edit selected idea"),
+                ("Ctrl+Alt+R", "Delete selected idea"),
+            ]
+        ))
+
+        content_layout.addWidget(self._make_section(
             "DATA",
             [
                 ("Ctrl+I", "Import data"),

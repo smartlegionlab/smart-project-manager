@@ -52,11 +52,12 @@ class HelpDialog(QDialog):
         content_layout.addWidget(self._make_section(
             "WORKSPACE LAYOUT",
             """<ul style='color: #ddd; margin: 0; padding-left: 18px;'>
-            <li>The window has five labeled panes: <b>PROJECTS</b>, <b>PROJECT</b>, <b>TASKS</b>, <b>TASK</b>, <b>SUBTASKS</b></li>
+            <li>The window has six labeled panes: <b>PROJECTS</b>, <b>IDEAS</b>, <b>PROJECT</b>, <b>TASKS</b>, <b>TASK</b>, <b>SUBTASKS</b></li>
             <li>All splitter handles are draggable. Panes never collapse completely</li>
+            <li>The left column is split in two: <b>PROJECTS</b> on top, <b>IDEAS</b> below</li>
             <li>The <b>PROJECT</b> card stays on top, the <b>TASK</b> card and the <b>SUBTASKS</b> list are stacked below it</li>
             <li>The <b>TASKS</b> list sits on the left of the workspace and the selected task is shown on the right</li>
-            <li>The <b>PROJECTS</b>, <b>TASKS</b> and <b>SUBTASKS</b> panes each have their own search box</li>
+            <li>The <b>PROJECTS</b>, <b>TASKS</b>, <b>SUBTASKS</b> and <b>IDEAS</b> panes each have their own search box</li>
             <li>Panel headers show live counters in parentheses, for example <b>PROJECTS (3)</b> or <b>SUBTASKS (5)</b></li>
             <li>The global statistics panel is in the status bar at the bottom</li>
             </ul>"""
@@ -133,6 +134,17 @@ class HelpDialog(QDialog):
         ))
 
         content_layout.addWidget(self._make_section(
+            "IDEAS",
+            """<ul style='color: #ddd; margin: 0; padding-left: 18px;'>
+            <li>Ideas are short standalone notes for the future: plain text plus a creation date. They are neither tasks nor subtasks.</li>
+            <li>The <b>IDEAS</b> pane sits under <b>PROJECTS</b>; drag the splitter handle to resize both.</li>
+            <li>Text up to 500 characters with a live counter in the dialog. Newest ideas are listed first.</li>
+            <li>Full CRUD: <b>+ Add</b> in the pane header, <b>File -> New Idea</b> (<code>Ctrl+Shift+I</code>), double-click a row to edit, or right-click for <b>Edit Idea</b> / <b>Delete Idea</b>.</li>
+            <li>The pane header shows the total count, for example <b>IDEAS (4)</b>, and the status bar shows the global idea counter.</li>
+            </ul>"""
+        ))
+
+        content_layout.addWidget(self._make_section(
             "STABLE SELECTION",
             """<ul style='color: #ddd; margin: 0; padding-left: 18px;'>
             <li>Selection in all three lists is preserved across every CRUD operation.</li>
@@ -168,6 +180,9 @@ class HelpDialog(QDialog):
             <tr><td style='padding: 3px 16px 3px 0;'><code>Ctrl+N</code></td><td>New project</td></tr>
             <tr><td style='padding: 3px 16px 3px 0;'><code>Ctrl+T</code></td><td>New task in the current project</td></tr>
             <tr><td style='padding: 3px 16px 3px 0;'><code>Ctrl+Shift+T</code></td><td>New subtask in the current task</td></tr>
+            <tr><td style='padding: 3px 16px 3px 0;'><code>Ctrl+Shift+I</code></td><td>New idea</td></tr>
+            <tr><td style='padding: 3px 16px 3px 0;'><code>Ctrl+Alt+E</code></td><td>Edit selected idea</td></tr>
+            <tr><td style='padding: 3px 16px 3px 0;'><code>Ctrl+Alt+R</code></td><td>Delete selected idea</td></tr>
             <tr><td style='padding: 3px 16px 3px 0;'><code>Ctrl+E</code></td><td>Edit current project</td></tr>
             <tr><td style='padding: 3px 16px 3px 0;'><code>Ctrl+D</code></td><td>Delete current project</td></tr>
             <tr><td style='padding: 3px 16px 3px 0;'><code>Ctrl+Shift+E</code></td><td>Edit current task</td></tr>
@@ -189,7 +204,7 @@ class HelpDialog(QDialog):
             All data is stored locally:
             </p>
             <ul style='color: #ddd; margin: 6px 0 0 0; padding-left: 18px;'>
-            <li>Projects, tasks, subtasks: <code>~/.smart_project_manager/projects.json</code></li>
+            <li>Projects, tasks, subtasks, ideas: <code>~/.smart_project_manager/projects.json</code></li>
             </ul>
             <p style='color: #ddd; margin: 8px 0 0 0;'>
             The uninstaller never touches your data. To remove it manually: <code>rm -rf ~/.smart_project_manager</code>

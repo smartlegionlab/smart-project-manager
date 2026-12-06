@@ -17,8 +17,10 @@ from smart_project_manager.core.managers.project_manager import ProjectManager
 from smart_project_manager.ui.dialogs.project_dialog import ProjectDialog
 from smart_project_manager.ui.dialogs.task_dialog import TaskDialog
 from smart_project_manager.ui.dialogs.subtask_dialog import SubTaskDialog
+from smart_project_manager.ui.dialogs.idea_dialog import IdeaDialog
 from smart_project_manager.ui.widgets.project_progress_widget import ProjectProgressWidget
 from smart_project_manager.ui.widgets.project_list_widget import ProjectListWidget
+from smart_project_manager.ui.widgets.idea_list_widget import IdeaListWidget
 from smart_project_manager.ui.widgets.task_list_widget import TaskListWidget
 from smart_project_manager.ui.widgets.subtask_list_widget import SubtaskListWidget
 from smart_project_manager.ui.widgets.statistic_widget import StatisticsWidget
@@ -32,11 +34,13 @@ class MainWindow(QMainWindow):
         self.manager = ProjectManager()
         self.current_project_id: Optional[str] = None
         self.current_task_id: Optional[str] = None
+        self.current_idea_id: Optional[str] = None
 
         self._updating = False
         self._project_search_text = ""
         self._task_search_text = ""
         self._subtask_search_text = ""
+        self._idea_search_text = ""
 
         self.setWindowTitle('Smart Project Manager')
         self.setMinimumSize(800, 600)
@@ -117,6 +121,11 @@ class MainWindow(QMainWindow):
         new_subtask_action.triggered.connect(self.create_subtask_in_current_task)
         file_menu.addAction(new_subtask_action)
 
+        new_idea_action = QAction('New Idea', self)
+        new_idea_action.setShortcut('Ctrl+Shift+I')
+        new_idea_action.triggered.connect(self.create_idea)
+        file_menu.addAction(new_idea_action)
+
         file_menu.addSeparator()
 
         import_action = QAction('Import...', self)
@@ -164,6 +173,18 @@ class MainWindow(QMainWindow):
         delete_task_action.setShortcut('Ctrl+Shift+D')
         delete_task_action.triggered.connect(self.delete_current_task)
         edit_menu.addAction(delete_task_action)
+
+        edit_menu.addSeparator()
+
+        edit_idea_action = QAction('Edit Idea', self)
+        edit_idea_action.setShortcut('Ctrl+Alt+E')
+        edit_idea_action.triggered.connect(self.edit_current_idea)
+        edit_menu.addAction(edit_idea_action)
+
+        delete_idea_action = QAction('Delete Idea', self)
+        delete_idea_action.setShortcut('Ctrl+Alt+R')
+        delete_idea_action.triggered.connect(self.delete_current_idea)
+        edit_menu.addAction(delete_idea_action)
 
         view_menu = menubar.addMenu('View')
 
@@ -217,6 +238,27 @@ class MainWindow(QMainWindow):
         panel.setMinimumWidth(240)
         layout = QVBoxLayout(panel)
         layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(0)
+
+        self.left_splitter = QSplitter(Qt.Vertical)
+        self.left_splitter.setChildrenCollapsible(False)
+        self.left_splitter.setHandleWidth(8)
+
+        self.left_splitter.addWidget(self._build_projects_section())
+        self.left_splitter.addWidget(self._build_ideas_section())
+
+        self.left_splitter.setStretchFactor(0, 3)
+        self.left_splitter.setStretchFactor(1, 1)
+        self.left_splitter.setSizes([520, 280])
+
+        layout.addWidget(self.left_splitter)
+
+        return panel
+
+    def _build_projects_section(self):
+        section = QWidget()
+        layout = QVBoxLayout(section)
+        layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(8)
 
         self.projects_header = PanelHeader("PROJECTS")
@@ -258,7 +300,53 @@ class MainWindow(QMainWindow):
         self.project_list.customContextMenuRequested.connect(self.show_project_context_menu)
         layout.addWidget(self.project_list, 1)
 
-        return panel
+        return section
+
+    def _build_ideas_section(self):
+        section = QWidget()
+        layout = QVBoxLayout(section)
+        layout.setContentsMargins(0, 8, 0, 0)
+        layout.setSpacing(8)
+
+        ideas_header_row = QHBoxLayout()
+        ideas_header_row.setSpacing(6)
+
+        self.ideas_header = PanelHeader("IDEAS")
+        ideas_header_row.addWidget(self.ideas_header, 1)
+
+        self.btn_new_idea = self._make_flat_button("+ Add", "#2a8f5e", "#34a56e")
+        self.btn_new_idea.clicked.connect(self.create_idea)
+        ideas_header_row.addWidget(self.btn_new_idea)
+
+        layout.addLayout(ideas_header_row)
+
+        self.idea_search_input = QLineEdit(self)
+        self.idea_search_input.setPlaceholderText("Search ideas...")
+        self.idea_search_input.setClearButtonEnabled(True)
+        self.idea_search_input.textChanged.connect(self.on_idea_search_changed)
+        self.idea_search_input.setStyleSheet("""
+            QLineEdit {
+                background-color: #1c1f24;
+                border: 1px solid #2f343d;
+                border-radius: 4px;
+                padding: 5px 10px;
+                font-size: 12px;
+                color: #ffffff;
+            }
+            QLineEdit:focus {
+                border: 1px solid #2a6fb0;
+            }
+        """)
+        layout.addWidget(self.idea_search_input)
+
+        self.idea_list = IdeaListWidget(self)
+        self.idea_list.idea_selected.connect(self.on_idea_selected)
+        self.idea_list.idea_activated.connect(self.edit_idea_by_id)
+        self.idea_list.setContextMenuPolicy(Qt.CustomContextMenu)
+        self.idea_list.customContextMenuRequested.connect(self.show_idea_context_menu)
+        layout.addWidget(self.idea_list, 1)
+
+        return section
 
     def _build_right_panel(self):
         panel = QWidget()
@@ -484,6 +572,9 @@ class MainWindow(QMainWindow):
         all_projects = self.manager.get_all_projects()
         self.projects_header.set_title_with_count("PROJECTS", len(all_projects))
 
+        all_ideas = self.manager.get_all_ideas()
+        self.ideas_header.set_title_with_count("IDEAS", len(all_ideas))
+
         if self.current_project_id:
             tasks = self.manager.get_tasks_by_project(self.current_project_id)
             self.tasks_header.set_title_with_count("TASKS", len(tasks))
@@ -548,6 +639,19 @@ class MainWindow(QMainWindow):
                 filtered.append(subtask)
         return filtered
 
+    def _get_filtered_ideas(self):
+        ideas = self.manager.get_all_ideas()
+        if not self._idea_search_text:
+            return ideas
+
+        search = self._idea_search_text.lower()
+        filtered = []
+        for idea in ideas:
+            text = (idea.text or "").lower()
+            if search in text:
+                filtered.append(idea)
+        return filtered
+
     def on_project_search_changed(self, text):
         self._project_search_text = text.strip()
         self._reload_projects_only()
@@ -559,6 +663,10 @@ class MainWindow(QMainWindow):
     def on_subtask_search_changed(self, text):
         self._subtask_search_text = text.strip()
         self._reload_subtasks_only()
+
+    def on_idea_search_changed(self, text):
+        self._idea_search_text = text.strip()
+        self._reload_ideas_only()
 
     def _reload_projects_only(self):
         if self._updating:
@@ -610,6 +718,27 @@ class MainWindow(QMainWindow):
         self.subtask_list.load_subtasks(subtasks)
 
         self._updating = False
+
+    def _reload_ideas_only(self):
+        if self._updating:
+            return
+
+        self._updating = True
+
+        self._reload_ideas()
+
+        self._updating = False
+
+    def _reload_ideas(self):
+        ideas = self._get_filtered_ideas()
+        self.idea_list.load_ideas(ideas)
+
+        valid_ids = {idea.id for idea in ideas}
+        if self.current_idea_id not in valid_ids:
+            self.current_idea_id = None
+
+        self.idea_list.set_current_id(self.current_idea_id)
+        self.ideas_header.set_title_with_count("IDEAS", len(self.manager.get_all_ideas()))
 
     def _reload_preserving_selection(self, project_id=None, task_id=None):
         if self._updating:
@@ -673,6 +802,7 @@ class MainWindow(QMainWindow):
             self.subtask_list.load_subtasks([])
 
         self._update_clear_completed_button()
+        self._reload_ideas()
         self._update_panel_counters()
         self.update_statistics()
 
@@ -701,6 +831,102 @@ class MainWindow(QMainWindow):
 
     def on_subtask_selected(self, subtask_id: str):
         pass
+
+    def on_idea_selected(self, idea_id: str):
+        self.current_idea_id = idea_id
+
+    def create_idea(self):
+        dialog = IdeaDialog(self)
+        if dialog.exec_() == QDialog.Accepted:
+            data = dialog.get_idea_data()
+            if not data['text']:
+                QMessageBox.warning(self, 'Error', 'Idea text is required')
+                return
+
+            idea = self.manager.create_idea(**data)
+            self.current_idea_id = idea.id
+            self._reload_ideas()
+            self._update_panel_counters()
+            self.update_statistics()
+            self.status_bar.showMessage('Idea added', 2000)
+
+    def edit_current_idea(self):
+        if not self.current_idea_id:
+            self.status_bar.showMessage('No idea selected', 2000)
+            return
+        self.edit_idea_by_id(self.current_idea_id)
+
+    def delete_current_idea(self):
+        if not self.current_idea_id:
+            self.status_bar.showMessage('No idea selected', 2000)
+            return
+        self.delete_idea_by_id(self.current_idea_id)
+
+    def edit_idea_by_id(self, idea_id: str):
+        idea = self.manager.get_idea(idea_id)
+        if not idea:
+            return
+
+        self.current_idea_id = idea_id
+
+        dialog = IdeaDialog(self, idea=idea)
+        if dialog.exec_() == QDialog.Accepted:
+            data = dialog.get_idea_data()
+            if not data['text']:
+                QMessageBox.warning(self, 'Error', 'Idea text is required')
+                return
+
+            self.manager.update_idea(idea.id, **data)
+            self.current_idea_id = idea.id
+            self._reload_ideas()
+            self._update_panel_counters()
+            self.update_statistics()
+            self.status_bar.showMessage('Idea updated', 2000)
+
+    def delete_idea_by_id(self, idea_id: str):
+        idea = self.manager.get_idea(idea_id)
+        if not idea:
+            return
+
+        preview = idea.text if len(idea.text) <= 60 else f"{idea.text[:57]}..."
+
+        reply = QMessageBox.question(
+            self, 'Confirm Delete',
+            f'Delete idea "{preview}"?',
+            QMessageBox.Yes | QMessageBox.No
+        )
+
+        if reply == QMessageBox.Yes:
+            self.manager.delete_idea(idea.id)
+            if self.current_idea_id == idea.id:
+                self.current_idea_id = None
+            self._reload_ideas()
+            self._update_panel_counters()
+            self.update_statistics()
+            self.status_bar.showMessage('Idea deleted', 2000)
+
+    def show_idea_context_menu(self, position):
+        item = self.idea_list.itemAt(position)
+        menu = QMenu()
+
+        if item:
+            idea_id = item.data(Qt.UserRole)
+            if idea_id:
+                edit_action = QAction("Edit Idea", self)
+                edit_action.triggered.connect(lambda: self.edit_idea_by_id(idea_id))
+                menu.addAction(edit_action)
+
+                delete_action = QAction("Delete Idea", self)
+                delete_action.triggered.connect(lambda: self.delete_idea_by_id(idea_id))
+                menu.addAction(delete_action)
+
+                menu.addSeparator()
+
+        new_action = QAction("New Idea", self)
+        new_action.triggered.connect(self.create_idea)
+        menu.addAction(new_action)
+
+        menu.exec_(self.idea_list.viewport().mapToGlobal(position))
 
     def create_project(self):
         dialog = ProjectDialog(self, manager=self.manager)
@@ -1130,6 +1356,7 @@ class MainWindow(QMainWindow):
             self.manager.load_data()
             self.current_project_id = None
             self.current_task_id = None
+            self.current_idea_id = None
             self._reload_preserving_selection(project_id=None, task_id=None)
 
             items = result.get('imported_items', {})
@@ -1140,6 +1367,8 @@ class MainWindow(QMainWindow):
                 message += f"Tasks: {items.get('tasks', 0)}\n"
             if items.get('subtasks', 0) > 0:
                 message += f"Subtasks: {items.get('subtasks', 0)}\n"
+            if items.get('ideas', 0) > 0:
+                message += f"Ideas: {items.get('ideas', 0)}\n"
             QMessageBox.information(self, "Import Complete", message)
 
         except Exception as e:

@@ -28,14 +28,15 @@
 ## Features
 
 ### Three-Pane Splitter Workspace
-*   Left pane: project list
+*   Left pane: project list on top, ideas list below, separated by a draggable splitter
 *   Top-right: project card with status, counters and overall progress
 *   Bottom-right, two panes side by side: task list and the selected task with its subtasks
 *   Splitter handles are resizable; panes never collapse completely
-*   Each pane has a strict uppercase label (`PROJECTS`, `PROJECT`, `TASKS`, `TASK`, `SUBTASKS`) with a live counter in parentheses
+*   Each pane has a strict uppercase label (`PROJECTS`, `IDEAS`, `PROJECT`, `TASKS`, `TASK`, `SUBTASKS`) with a live counter in parentheses
 
 ### Search
 *   Dedicated search box in the `PROJECTS` pane, filters by project name and description
+*   Dedicated search box in the `IDEAS` pane, filters by idea text
 *   Dedicated search box in the `TASKS` pane, filters by task title and description
 *   Dedicated search box in the `SUBTASKS` pane, filters by subtask title
 *   Search is case-insensitive and matches substrings
@@ -47,6 +48,7 @@
 *   Projects are always shown ordered by creation time, oldest first
 *   Tasks inside a project are always shown ordered by creation time, oldest first
 *   Subtasks inside a task are always shown ordered by creation time, oldest first
+*   Ideas are always shown ordered by creation time, newest first
 *   Manual ordering is not supported at the moment
 
 ### Project Management
@@ -72,10 +74,18 @@
 *   Create, edit and delete subtasks
 *   Subtask completion does not change the parent task status
 
+### Ideas
+*   Short standalone notes for the future: plain text plus a creation date
+*   An idea is neither a task nor a subtask and has no priority, due date or completion state
+*   Idea text limited to 500 characters, with a live counter
+*   Create, edit and delete ideas from the pane header, the context menu, or the `File` and `Edit` menus
+*   Double-click a row to edit it
+*   The `IDEAS` pane sits under `PROJECTS` in the left column and is resizable
+
 ### Progress Tracking & Statistics
 *   Per-project progress bar in the project card
 *   Per-task progress based on subtasks
-*   Compact global statistics panel in the status bar (always visible): projects, tasks, subtasks, and completion rates
+*   Compact global statistics panel in the status bar (always visible): projects, tasks, subtasks, ideas, and completion rates
 
 ### Export
 *   Export the entire dataset to a JSON file (`File -> Export...`, `Ctrl+Shift+S`)
@@ -92,7 +102,7 @@
 
 ### Data Persistence
 *   Automatic saving to `~/.smart_project_manager/projects.json`
-*   JSON-based storage for projects, tasks and subtasks
+*   JSON-based storage for projects, tasks, subtasks and ideas
 *   Data loaded automatically on application startup
 
 ### Stable Selection
@@ -221,7 +231,7 @@ curl -fsSL https://raw.githubusercontent.com/smartlegionlab/smart-project-manage
 *   `~/Desktop/smart-project-manager.desktop` - the Desktop shortcut (if present)
 
 **What the uninstaller never touches:**
-*   `~/.smart_project_manager/projects.json` - your projects, tasks and subtasks. It is your data. Only you decide what to do with it.
+*   `~/.smart_project_manager/projects.json` - your projects, tasks, subtasks and ideas. It is your data. Only you decide what to do with it.
 
 If you want to remove your data as well, run after uninstall:
 
@@ -249,11 +259,13 @@ rm -rf ~/.smart_project_manager
 3.  **Create a task:** with a project selected, use `File -> New Task` (`Ctrl+T`) or the **+ Add** button in the `TASKS` pane.
 4.  **Select a task:** click it in the `TASKS` list. The `TASK` header and the `SUBTASKS` list update automatically.
 5.  **Create a subtask:** with a task selected, use `File -> New Subtask` (`Ctrl+Shift+T`) or the **+ Add** button in the `SUBTASKS` pane. Fill in title and priority.
+6.  **Capture an idea:** use `File -> New Idea` (`Ctrl+Shift+I`) or the **+ Add** button in the `IDEAS` pane under the project list. Enter a short note - it is saved with today's date.
 
 ### Workspace Layout
 
 *   The window is split into three logical areas, each with its own header.
 *   The vertical splitter on the left separates the project list from the workspace.
+*   The left column is split vertically into the project list (top) and the ideas list (bottom).
 *   The workspace is split vertically into the project card (top) and the task/subtask area (bottom).
 *   The task/subtask area is split horizontally into the task list (left) and the selected task with its subtasks (right).
 *   All splitter handles are draggable. Panes never collapse completely, so you cannot accidentally hide the project list or the task list.
@@ -263,10 +275,11 @@ rm -rf ~/.smart_project_manager
 Each pane has its own search box:
 
 *   **PROJECTS** - filters projects by name and description
+*   **IDEAS** - filters ideas by text
 *   **TASKS** - filters tasks of the current project by title and description
 *   **SUBTASKS** - filters subtasks of the current task by title
 
-Search is case-insensitive, matches substrings, and each box has a built-in clear button. Searches are independent, so you can combine them to narrow the workspace. Panel counters (`PROJECTS (N)`, `TASKS (N)`, `SUBTASKS (N)`) always show the total count, not the filtered count.
+Search is case-insensitive, matches substrings, and each box has a built-in clear button. Searches are independent, so you can combine them to narrow the workspace. Panel counters (`PROJECTS (N)`, `IDEAS (N)`, `TASKS (N)`, `SUBTASKS (N)`) always show the total count, not the filtered count.
 
 ### Sorting
 
@@ -357,10 +370,13 @@ The application allows you to create desktop entries directly from the menu:
 | `Ctrl+N`         | New project                           |
 | `Ctrl+T`         | New task in the current project       |
 | `Ctrl+Shift+T`   | New subtask in the current task       |
+| `Ctrl+Shift+I`   | New idea                              |
 | `Ctrl+E`         | Edit current project                  |
 | `Ctrl+D`         | Delete current project                |
 | `Ctrl+Shift+E`   | Edit current task                     |
 | `Ctrl+Shift+D`   | Delete current task                   |
+| `Ctrl+Alt+E`     | Edit selected idea                    |
+| `Ctrl+Alt+R`     | Delete selected idea                  |
 | `Ctrl+I`         | Import JSON                           |
 | `Ctrl+Shift+S`   | Export JSON                           |
 | `Ctrl+Shift+M`   | Export current project to Markdown    |

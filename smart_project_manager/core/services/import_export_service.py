@@ -62,6 +62,8 @@ class ImportExportService:
                     'error': 'Invalid import data format'
                 }
 
+            import_data.setdefault('ideas', {})
+
             with open(data_file, 'w', encoding='utf-8') as f:
                 json.dump(import_data, f, indent=4, ensure_ascii=False)
 
@@ -122,5 +124,6 @@ class ImportExportService:
         return {
             'projects': len(data.get('projects', {})),
             'tasks': len(data.get('tasks', {})),
-            'subtasks': len(data.get('subtasks', {}))
+            'subtasks': len(data.get('subtasks', {})),
+            'ideas': len(data.get('ideas', {}))
         }
