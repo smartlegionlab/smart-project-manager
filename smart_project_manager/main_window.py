@@ -469,6 +469,15 @@ class MainWindow(QMainWindow):
         self.subtasks_header = PanelHeader("SUBTASKS")
         subtasks_header_row.addWidget(self.subtasks_header, 1)
 
+        self.btn_clear_completed_subtasks = self._make_flat_button(
+            "Clear Completed (0)", "#3a3f48", "#4a505b"
+        )
+        self.btn_clear_completed_subtasks.clicked.connect(
+            self.clear_completed_subtasks_in_current_task
+        )
+        self.btn_clear_completed_subtasks.setEnabled(False)
+        subtasks_header_row.addWidget(self.btn_clear_completed_subtasks)
+
         self.btn_new_subtask = self._make_flat_button("+ Add", "#2a8f5e", "#34a56e")
         self.btn_new_subtask.clicked.connect(self.create_subtask_in_current_task)
         subtasks_header_row.addWidget(self.btn_new_subtask)
@@ -598,6 +607,17 @@ class MainWindow(QMainWindow):
         self.btn_clear_completed.setText(f"Clear Completed ({completed_count})")
         self.btn_clear_completed.setEnabled(completed_count > 0)
 
+    def _update_clear_completed_subtasks_button(self):
+        if not self.current_task_id:
+            self.btn_clear_completed_subtasks.setText("Clear Completed (0)")
+            self.btn_clear_completed_subtasks.setEnabled(False)
+            return
+
+        subtasks = self.manager.get_subtasks_by_task(self.current_task_id)
+        completed_count = sum(1 for subtask in subtasks if subtask.completed)
+        self.btn_clear_completed_subtasks.setText(f"Clear Completed ({completed_count})")
+        self.btn_clear_completed_subtasks.setEnabled(completed_count > 0)
+
     def _get_filtered_projects(self):
         projects = self.manager.get_all_projects()
         if not self._project_search_text:
@@ -717,6 +737,8 @@ class MainWindow(QMainWindow):
         subtasks = self._get_filtered_subtasks(self.current_task_id)
         self.subtask_list.load_subtasks(subtasks)
 
+        self._update_clear_completed_subtasks_button()
+
         self._updating = False
 
     def _reload_ideas_only(self):
@@ -802,6 +824,7 @@ class MainWindow(QMainWindow):
             self.subtask_list.load_subtasks([])
 
         self._update_clear_completed_button()
+        self._update_clear_completed_subtasks_button()
         self._reload_ideas()
         self._update_panel_counters()
         self.update_statistics()
@@ -827,6 +850,7 @@ class MainWindow(QMainWindow):
         self.task_header.update_task(task, self.manager)
         subtasks = self._get_filtered_subtasks(task_id)
         self.subtask_list.load_subtasks(subtasks)
+        self._update_clear_completed_subtasks_button()
         self._update_panel_counters()
 
     def on_subtask_selected(self, subtask_id: str):
@@ -1155,6 +1179,35 @@ class MainWindow(QMainWindow):
 
             self._reload_preserving_selection(
                 project_id=self.current_project_id, task_id=None
+            )
+
+    def clear_completed_subtasks_in_current_task(self):
+        if not self.current_task_id:
+            return
+
+        subtasks = self.manager.get_subtasks_by_task(self.current_task_id)
+        completed_subtasks = [subtask for subtask in subtasks if subtask.completed]
+
+        if not completed_subtasks:
+            QMessageBox.information(self, 'Info', 'No completed subtasks to clear')
+            return
+
+        reply = QMessageBox.question(
+            self, 'Clear Completed Subtasks',
+            f'Clear {len(completed_subtasks)} completed subtask(s)?\n\n'
+            'This action cannot be undone.',
+            QMessageBox.Yes | QMessageBox.No, QMessageBox.No
+        )
+
+        if reply == QMessageBox.Yes:
+            for subtask in completed_subtasks:
+                self.manager.delete_subtask(subtask.id)
+
+            self._reload_preserving_selection(
+                project_id=self.current_project_id, task_id=self.current_task_id
+            )
+            self.status_bar.showMessage(
+                f'Cleared {len(completed_subtasks)} completed subtask(s)', 3000
             )
 
     def create_subtask_in_current_task(self):
