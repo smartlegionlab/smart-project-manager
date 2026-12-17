@@ -128,6 +128,7 @@ class HelpDialog(QDialog):
             <li>Subtasks are simplified: title and priority only.</li>
             <li>Title up to 100 characters, with a live counter in the dialog.</li>
             <li>Toggle completion with the checkbox on the row, or via the context menu.</li>
+            <li><b>Clear Completed (N)</b> removes all completed subtasks from the current task. The count is shown on the button.</li>
             <li>Subtask completion does not change the parent task status. The task must be completed manually.</li>
             <li>Full CRUD: right-click in the list, or <b>+ Add</b> in the <b>SUBTASKS</b> pane header.</li>
             </ul>"""

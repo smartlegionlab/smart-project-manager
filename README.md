@@ -71,6 +71,7 @@
 *   Simplified subtasks: title and priority only
 *   Subtask title limited to 100 characters, with a live counter
 *   Mark as completed with a checkbox on the row, or via context menu
+*   Clear completed subtasks with the `Clear Completed (N)` button in the SUBTASKS pane
 *   Create, edit and delete subtasks
 *   Subtask completion does not change the parent task status
 
@@ -315,6 +316,7 @@ Search is case-insensitive, matches substrings, and each box has a built-in clea
 *   Subtasks are simplified: title and priority only.
 *   Title is limited to 100 characters, with a live counter in the dialog.
 *   Mark a subtask complete with the checkbox on the row, or via the context menu.
+*   The `Clear Completed (N)` button in the `SUBTASKS` pane removes all completed subtasks of the current task after a confirmation prompt.
 *   Full CRUD: context menu in the `SUBTASKS` list, or **+ Add** in the `SUBTASKS` pane header.
 *   Subtask completion does not change the parent task status.
 
