@@ -49,6 +49,16 @@ class ShortcutsDialog(QDialog):
         content_layout.setSpacing(14)
 
         content_layout.addWidget(self._make_section(
+            "NAVIGATION",
+            [
+                ("Ctrl+K", "Command palette and global search"),
+                ("Ctrl+F", "Global search"),
+                ("Ctrl+B", "Toggle focus mode"),
+                ("Ctrl+Z", "Undo the last delete or clear"),
+            ]
+        ))
+
+        content_layout.addWidget(self._make_section(
             "PROJECTS",
             [
                 ("Ctrl+N", "New project"),
@@ -79,6 +89,16 @@ class ShortcutsDialog(QDialog):
                 ("Ctrl+Shift+I", "New idea"),
                 ("Ctrl+Alt+E", "Edit selected idea"),
                 ("Ctrl+Alt+R", "Delete selected idea"),
+            ]
+        ))
+
+        content_layout.addWidget(self._make_section(
+            "LISTS AND QUICK ADD",
+            [
+                ("Enter", "Edit selected task, subtask or idea"),
+                ("Enter", "Submit a quick-add field"),
+                ("Space", "Toggle selected task or subtask"),
+                ("Delete", "Delete selected task, subtask or idea"),
             ]
         ))
 

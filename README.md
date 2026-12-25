@@ -4,7 +4,7 @@
 
 ## Overview
 
-**Smart Project Manager** is a desktop application for comprehensive project and task management, built with Python and PyQt5. It provides a hierarchical system for organizing projects, tasks, and subtasks, featuring automatic progress tracking and a dark-themed user interface.
+**Smart Project Manager** is a desktop application for comprehensive project and task management, built with Python and PyQt5. It provides a hierarchical system for organizing projects, tasks, and subtasks, featuring automatic progress tracking, inline creation, a command palette, list filters, and a dark-themed user interface.
 
 *   **Author:** Alexander Suvorov
 *   **GitHub:** [smartlegionlab](https://github.com/smartlegionlab)
@@ -27,21 +27,24 @@
 
 ## Features
 
-### Three-Pane Splitter Workspace
-*   Left pane: project list on top, ideas list below, separated by a draggable splitter
-*   Top-right: project card with status, counters and overall progress
+### Splitter Workspace
+*   Left column: project list on top, ideas list below, separated by a draggable splitter
+*   Top-right: breadcrumb navigation (`Projects > Project > Task`), a compact project summary card, and a collapsible details panel
 *   Bottom-right, two panes side by side: task list and the selected task with its subtasks
 *   Splitter handles are resizable; panes never collapse completely
-*   Each pane has a strict uppercase label (`PROJECTS`, `IDEAS`, `PROJECT`, `TASKS`, `TASK`, `SUBTASKS`) with a live counter in parentheses
+*   Focus mode (`Ctrl+B`) hides the navigation column and gives the workspace the full window width
+*   Panel labels (`PROJECTS`, `IDEAS`, `TASKS`, `SUBTASKS`) show live counters in parentheses
 
-### Search
+### Search and Filters
 *   Dedicated search box in the `PROJECTS` pane, filters by project name and description
 *   Dedicated search box in the `IDEAS` pane, filters by idea text
 *   Dedicated search box in the `TASKS` pane, filters by task title and description
 *   Dedicated search box in the `SUBTASKS` pane, filters by subtask title
+*   Task filter chips: `All`, `Active`, `Done`, `Overdue`, each with a live count
+*   Subtask filter chips: `All`, `Active`, `Done`, each with a live count
+*   Global command palette and search (`Ctrl+K` or `Ctrl+F`) across projects, tasks, subtasks, ideas and actions
 *   Search is case-insensitive and matches substrings
 *   Each search box has a built-in clear button
-*   Searches are independent of each other, so you can narrow down projects, then tasks, then subtasks
 *   Selection is preserved across CRUD operations, even if the current project or task is temporarily filtered out
 
 ### Sorting
@@ -57,30 +60,40 @@
 *   Author is limited to 50 characters and validated with a live counter
 *   Link input is validated: a scheme (for example `https://`) is required
 *   Project name is limited to 100 characters and description to 2000 characters, with live counters
+*   Compact project summary: status badge, overall progress bar, task and subtask counters
+*   The `Details` toggle reveals author, link, creation date, update date and description without consuming space permanently
 *   Full CRUD for projects via context menu, Edit menu, and the project card buttons
+*   Delete is recoverable with `Ctrl+Z` or the `Undo` button in the status toast
 
 ### Task Management
-*   Task list with inline visual state (status dot, title, priority, progress, due date)
-*   Create, edit and delete tasks
+*   Task rows show a completion checkbox, title, priority, subtask progress (`completed/total` with a mini bar) and due date
+*   Overdue tasks are marked as `Overdue Nd` in red
+*   Quick add: type a title in the field at the bottom of the `TASKS` pane and press `Enter`
+*   Create, edit and delete tasks with a full dialog when description, priority or due date is needed
 *   Task title limited to 100 characters and description to 2000 characters, with live counters
-*   Task completion is manual: toggle the task yourself, subtask completion does not auto-complete the parent
-*   Clear completed tasks with the `Clear Completed (N)` button in the TASKS pane
-*   Toggle completion, edit and delete directly from the task list context menu or the task header
+*   Task completion is manual: toggle the checkbox in the row, use the task header, or press `Space` on the selected row; subtask completion does not auto-complete the parent
+*   Double-click a row, or press `Enter`, to edit a task; press `Delete` to remove it
+*   Each row has a `...` menu with `Edit Task` and `Delete Task`
+*   Clear completed tasks from the `...` menu in the `TASKS` header; the action is undoable
 
 ### Subtasks
 *   Simplified subtasks: title and priority only
 *   Subtask title limited to 100 characters, with a live counter
-*   Mark as completed with a checkbox on the row, or via context menu
-*   Clear completed subtasks with the `Clear Completed (N)` button in the SUBTASKS pane
-*   Create, edit and delete subtasks
+*   Mark as completed with a checkbox on the row, or press `Space` on the selected row
+*   Quick add: type a title in the field at the bottom of the `SUBTASKS` pane and press `Enter`
+*   Clear completed subtasks from the `...` menu in the `SUBTASKS` header; the action is undoable
+*   Create, edit and delete subtasks; double-click or press `Enter` to edit, `Delete` to remove
+*   Each row has a `...` menu with `Edit Subtask` and `Delete Subtask`
 *   Subtask completion does not change the parent task status
 
 ### Ideas
 *   Short standalone notes for the future: plain text plus a creation date
 *   An idea is neither a task nor a subtask and has no priority, due date or completion state
 *   Idea text limited to 500 characters, with a live counter
+*   Quick capture: type in the field at the bottom of the `IDEAS` pane and press `Enter`
 *   Create, edit and delete ideas from the pane header, the context menu, or the `File` and `Edit` menus
 *   Double-click a row to edit it
+*   Each idea can be turned into a task or a project via the `...` menu or the context menu
 *   The `IDEAS` pane sits under `PROJECTS` in the left column and is resizable
 
 ### Progress Tracking & Statistics
@@ -98,18 +111,24 @@
 *   Dark theme optimized for extended use
 *   No decorative borders, only subtle background separation between panes
 *   Flat buttons, uppercase panel headers with live counters
+*   Breadcrumb navigation and a compact project summary with collapsible details
+*   Consistent accent palette: priority, status and danger colors only
 *   Context menus everywhere for CRUD actions
+*   `...` row menus for edit and delete actions
+*   Undo toast for destructive actions
 *   Built-in Help, About and Keyboard Shortcuts dialogs accessible from the Help menu
 
 ### Data Persistence
 *   Automatic saving to `~/.smart_project_manager/projects.json`
 *   JSON-based storage for projects, tasks, subtasks and ideas
 *   Data loaded automatically on application startup
+*   UI state (layout, filters, focus mode, last selection) is stored separately via `QSettings` and restored on startup
 
 ### Stable Selection
-*   Selection in all three lists is preserved across any CRUD operation
+*   Selection in the project, task, subtask and idea lists is preserved across any CRUD operation
 *   Programmatic selection updates do not emit change signals
 *   A single reload path restores project, task and subtask selection consistently
+*   Layout, filters and the last selection survive application restarts
 
 ---
 
@@ -258,23 +277,26 @@ rm -rf ~/.smart_project_manager
 ## How to Use
 
 ### Getting Started
-1.  **Create a project:** `File -> New Project` (`Ctrl+N`) or the **+ New** button in the `PROJECTS` pane. Enter a name and, optionally, a description, author and link.
-2.  **Select a project:** click it in the `PROJECTS` list on the left. The project card in the top-right and the task list in the bottom-left update automatically.
-3.  **Create a task:** with a project selected, use `File -> New Task` (`Ctrl+T`) or the **+ Add** button in the `TASKS` pane.
-4.  **Select a task:** click it in the `TASKS` list. The `TASK` header and the `SUBTASKS` list update automatically.
-5.  **Create a subtask:** with a task selected, use `File -> New Subtask` (`Ctrl+Shift+T`) or the **+ Add** button in the `SUBTASKS` pane. Fill in title and priority.
-6.  **Capture an idea:** use `File -> New Idea` (`Ctrl+Shift+I`) or the **+ Add** button in the `IDEAS` pane under the project list. Enter a short note - it is saved with today's date.
+1.  **Create a project:** `File -> New Project` (`Ctrl+N`) or the **+ Add** button in the `PROJECTS` pane. Enter a name and, optionally, a description, author and link.
+2.  **Select a project:** click it in the `PROJECTS` list on the left. The project summary and the task list update automatically.
+3.  **Create a task:** with a project selected, type a title in the quick-add field at the bottom of the `TASKS` pane and press `Enter`. For description, priority or due date, use `File -> New Task` (`Ctrl+T`) or the **+ Add** button.
+4.  **Select a task:** click it in the `TASKS` list. The task header and the `SUBTASKS` list update automatically.
+5.  **Create a subtask:** with a task selected, type a title in the quick-add field at the bottom of the `SUBTASKS` pane and press `Enter`, or use `File -> New Subtask` (`Ctrl+Shift+T`) to set priority.
+6.  **Capture an idea:** type in the quick-add field at the bottom of the `IDEAS` pane and press `Enter`, or use `File -> New Idea` (`Ctrl+Shift+I`).
+7.  **Jump anywhere:** press `Ctrl+K` to search projects, tasks, subtasks and ideas, or to run an action.
 
 ### Workspace Layout
 
-*   The window is split into three logical areas, each with its own header.
-*   The vertical splitter on the left separates the project list from the workspace.
+*   The window is split into a navigation column (left) and a workspace (right).
 *   The left column is split vertically into the project list (top) and the ideas list (bottom).
-*   The workspace is split vertically into the project card (top) and the task/subtask area (bottom).
-*   The task/subtask area is split horizontally into the task list (left) and the selected task with its subtasks (right).
-*   All splitter handles are draggable. Panes never collapse completely, so you cannot accidentally hide the project list or the task list.
+*   The workspace starts with a breadcrumb bar (`Projects > Project > Task`); each segment is clickable.
+*   Below the breadcrumb is a compact project summary with a collapsible `Details` panel.
+*   The remaining workspace is split horizontally into the task list (left) and the selected task with its subtasks (right).
+*   All splitter handles are draggable. Panes never collapse completely.
+*   `Focus` (`Ctrl+B`) hides the navigation column so the workspace uses the full window width.
+*   Window geometry, splitter sizes, filters, focus mode and the last selection are restored on the next launch.
 
-### Search
+### Search, Filters and Command Palette
 
 Each pane has its own search box:
 
@@ -283,7 +305,9 @@ Each pane has its own search box:
 *   **TASKS** - filters tasks of the current project by title and description
 *   **SUBTASKS** - filters subtasks of the current task by title
 
-Search is case-insensitive, matches substrings, and each box has a built-in clear button. Searches are independent, so you can combine them to narrow the workspace. Panel counters (`PROJECTS (N)`, `IDEAS (N)`, `TASKS (N)`, `SUBTASKS (N)`) always show the total count, not the filtered count.
+The `TASKS` pane also has filter chips `All`, `Active`, `Done`, `Overdue`. The `SUBTASKS` pane has `All`, `Active`, `Done`. Each chip shows a live count. Search and filters combine; panel counters always show totals, not filtered counts.
+
+`Ctrl+K` opens the command palette: it searches every project, task, subtask and idea, and lists actions such as New Task, Export and Focus Mode. `Ctrl+F` opens the same palette for a quick global search.
 
 ### Sorting
 
@@ -299,35 +323,47 @@ Search is case-insensitive, matches substrings, and each box has a built-in clea
 *   Author is optional, limited to 50 characters, with a live counter in the dialog.
 *   The optional link is validated: a scheme such as `https://` is required.
 *   Both author and link can be set during creation and edited later.
-*   The project card shows the name, author (`Author: ...` or `Author: Not specified`), description, optional link, status badge, and five tiles: `TASKS`, `SUBTASKS`, `PROGRESS`, `CREATED`, `UPDATED`.
+*   The project summary shows the name, status badge, overall progress, task and subtask counters. `Details` reveals author, link, creation date, update date and description.
 *   Full CRUD: context menu in the project list, `Edit -> Edit Project` (`Ctrl+E`), `Edit -> Delete Project` (`Ctrl+D`), and the `Edit` / `Delete` buttons on the project card.
+*   Deleting a project is recoverable with `Undo` in the toast or `Ctrl+Z`.
 *   Right-click a project and choose **Export to Markdown...** to save it as a Markdown document.
 
 ### Tasks
 
 *   Title is limited to 100 characters and description to 2000 characters. Both have live counters in the dialog.
-*   The task list shows a status dot, the title, the priority, the progress and the due date.
-*   Task completion is manual. Click the toggle button in the `TASK` header, or right-click in the list and choose `Mark as Complete` / `Mark as Pending`. Subtask completion does not auto-complete the parent task.
-*   The `Clear Completed (N)` button in the `TASKS` pane removes all completed tasks in the current project after a confirmation prompt.
-*   Full CRUD: context menu in the task list, `Edit -> Edit Task` (`Ctrl+Shift+E`), `Edit -> Delete Task` (`Ctrl+Shift+D`), and the buttons in the `TASK` header.
+*   Each row shows a completion checkbox, the title, the priority, subtask progress (`done/total` with a mini bar) and the due date. Overdue tasks show `Overdue Nd` in red.
+*   Quick add: type a title in the field at the bottom of the pane and press `Enter`. The task is created with low priority and no due date.
+*   Double-click a row, or press `Enter`, to edit. Press `Space` to toggle completion and `Delete` to remove.
+*   Each row has a `...` menu with `Edit Task` and `Delete Task`.
+*   Task completion is manual. Subtask completion does not auto-complete the parent task.
+*   `Clear Completed` is in the `...` menu of the `TASKS` header and is undoable.
+*   Full CRUD: context menu in the task list, `Edit -> Edit Task` (`Ctrl+Shift+E`), `Edit -> Delete Task` (`Ctrl+Shift+D`), and the buttons in the task header.
 
 ### Subtasks
 
 *   Subtasks are simplified: title and priority only.
 *   Title is limited to 100 characters, with a live counter in the dialog.
-*   Mark a subtask complete with the checkbox on the row, or via the context menu.
-*   The `Clear Completed (N)` button in the `SUBTASKS` pane removes all completed subtasks of the current task after a confirmation prompt.
-*   Full CRUD: context menu in the `SUBTASKS` list, or **+ Add** in the `SUBTASKS` pane header.
+*   Mark a subtask complete with the checkbox on the row, or press `Space`.
+*   Quick add: type a title in the field at the bottom of the `SUBTASKS` pane and press `Enter`.
+*   Double-click a row, or press `Enter`, to edit. Press `Delete` to remove.
+*   `Clear Completed` is in the `...` menu of the `SUBTASKS` header and is undoable.
+*   Full CRUD: context menu, the row `...` menu, or **+ Add** in the pane header.
 *   Subtask completion does not change the parent task status.
 
 ### Ideas
 
-*   An idea is a short note for the future: plain text plus a creation date. It is neither a task nor a subtask, so it has no priority, due date or completion state.
+*   An idea is a short note for the future: plain text plus a creation date. It is neither a task nor a subtask.
 *   Text is limited to 500 characters, with a live counter in the dialog.
 *   The `IDEAS` pane sits under `PROJECTS` in the left column; drag the splitter handle to resize both.
 *   Newest ideas are listed first, and each row shows the text with its creation date.
-*   Full CRUD: **+ Add** in the `IDEAS` header, `File -> New Idea` (`Ctrl+Shift+I`), double-click a row to edit, or right-click for **Edit Idea** / **Delete Idea** (`Ctrl+Alt+E` / `Ctrl+Alt+R`).
+*   Quick capture: type in the field at the bottom of the pane and press `Enter`.
+*   Full CRUD: the row `...` menu, the context menu, **+ Add**, `File -> New Idea` (`Ctrl+Shift+I`), double-click to edit, or `Delete` to remove.
+*   `Create Task from Idea` converts an idea into a task in the current project (or lets you pick a project). `Create Project from Idea` opens the project dialog prefilled with the idea text.
 *   The pane header shows the total count, for example `IDEAS (4)`; the global idea counter is in the status bar.
+
+### Undo
+
+Deleting a project, task, subtask or idea shows a toast with an `Undo` button. The same action is available from `Edit -> Undo Last Delete or Clear` (`Ctrl+Z`). Clearing completed tasks or subtasks is undone as a single step. Only the most recent destructive action is kept.
 
 ### Export
 
@@ -383,6 +419,10 @@ The application allows you to create desktop entries directly from the menu:
 
 | Shortcut         | Action                                |
 |------------------|---------------------------------------|
+| `Ctrl+K`         | Command palette and global search     |
+| `Ctrl+F`         | Global search                         |
+| `Ctrl+B`         | Toggle focus mode                     |
+| `Ctrl+Z`         | Undo the last delete or clear         |
 | `Ctrl+N`         | New project                           |
 | `Ctrl+T`         | New task in the current project       |
 | `Ctrl+Shift+T`   | New subtask in the current task       |
@@ -401,6 +441,9 @@ The application allows you to create desktop entries directly from the menu:
 | `Ctrl+/`         | Show keyboard shortcuts dialog        |
 | `Ctrl+A`         | Open about                            |
 | `Ctrl+Q`         | Exit application                      |
+| `Enter`          | Edit selected item or submit quick add |
+| `Space`          | Toggle selected task or subtask       |
+| `Delete`         | Delete selected task, subtask or idea |
 
 ---
 
@@ -409,6 +452,7 @@ The application allows you to create desktop entries directly from the menu:
 | Item           | Path                                                       |
 |----------------|------------------------------------------------------------|
 | Projects, tasks, subtasks, ideas | `~/.smart_project_manager/projects.json`                   |
+| UI layout, filters, last selection | Qt settings storage (Linux: `~/.config/SmartLegionLab/Smart Project Manager.conf`) |
 
 ### Data Format Notes
 

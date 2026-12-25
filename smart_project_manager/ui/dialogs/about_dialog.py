@@ -65,13 +65,13 @@ class AboutDialog(QDialog):
         content_layout.setSpacing(14)
 
         content_layout.addWidget(self._make_section(
-            "SPLITTER WORKSPACE",
+            "WORKSPACE",
             """<ul style='color: #ddd; margin: 0; padding-left: 18px;'>
-            <li>Three-pane layout with resizable splitter handles</li>
-            <li>Left: project list with selection preserved across actions</li>
-            <li>Top-right: project card with status, tiles, author and progress</li>
-            <li>Bottom-right: task list on the left, task card and subtasks on the right</li>
-            <li>Panes never collapse completely, so the context is always visible</li>
+            <li>Resizable splitter workspace with project, ideas, task and subtask panes</li>
+            <li>Breadcrumb navigation: Projects &gt; Project &gt; Task</li>
+            <li>Compact project summary with collapsible details</li>
+            <li>Focus mode hides the navigation column</li>
+            <li>Window layout, filters and last selection are restored on launch</li>
             </ul>"""
         ))
 
@@ -79,15 +79,14 @@ class AboutDialog(QDialog):
             "CORE FEATURES",
             """<ul style='color: #ddd; margin: 0; padding-left: 18px;'>
             <li>Projects with name, description, optional author, optional link</li>
-            <li>Tasks with priority and due date</li>
-            <li>Simplified subtasks: title and priority only</li>
-            <li>Manual task completion, no auto-complete from subtasks</li>
-            <li>Dedicated search box in each pane: projects, tasks, subtasks</li>
-            <li>Lists are sorted by creation time, oldest first</li>
-            <li>Length limits with live counters in dialogs</li>
-            <li>JSON export and import</li>
-            <li>Export a single project to a Markdown document</li>
-            <li>Stable selection across all CRUD operations</li>
+            <li>Tasks with priority and due date; simplified subtasks with title and priority</li>
+            <li>Quick add for tasks, subtasks and ideas via Enter</li>
+            <li>Task filters: All, Active, Done, Overdue; subtask filters: All, Active, Done</li>
+            <li>Completion checkboxes on task and subtask rows</li>
+            <li>Command palette and global search (Ctrl+K, Ctrl+F)</li>
+            <li>Undo for deletes and clear-completed actions (Ctrl+Z)</li>
+            <li>Convert ideas into tasks or projects</li>
+            <li>JSON export and import; Markdown export for a single project</li>
             <li>Dark theme optimized for extended use</li>
             </ul>"""
         ))
