@@ -51,9 +51,14 @@ class ShortcutsDialog(QDialog):
         content_layout.addWidget(self._make_section(
             "NAVIGATION",
             [
+                ("Ctrl+1", "Show Overview"),
+                ("Ctrl+2", "Open the current or first project"),
+                ("Ctrl+3", "Open Ideas"),
                 ("Ctrl+K", "Command palette and global search"),
                 ("Ctrl+F", "Global search"),
                 ("Ctrl+B", "Toggle focus mode"),
+                ("Ctrl+Shift+H", "Toggle the statistics bar"),
+                ("Esc", "Close the task inspector"),
                 ("Ctrl+Z", "Undo the last delete or clear"),
             ]
         ))
@@ -63,7 +68,7 @@ class ShortcutsDialog(QDialog):
             [
                 ("Ctrl+N", "New project"),
                 ("Ctrl+E", "Edit current project"),
-                ("Ctrl+D", "Delete current project"),
+                ("Ctrl+D", "Delete current project (confirmation)"),
             ]
         ))
 
@@ -72,7 +77,7 @@ class ShortcutsDialog(QDialog):
             [
                 ("Ctrl+T", "New task in current project"),
                 ("Ctrl+Shift+E", "Edit current task"),
-                ("Ctrl+Shift+D", "Delete current task"),
+                ("Ctrl+Shift+D", "Delete current task (confirmation)"),
             ]
         ))
 
@@ -95,10 +100,10 @@ class ShortcutsDialog(QDialog):
         content_layout.addWidget(self._make_section(
             "LISTS AND QUICK ADD",
             [
-                ("Enter", "Edit selected task, subtask or idea"),
+                ("Enter", "Open the inspector or edit the selected item"),
                 ("Enter", "Submit a quick-add field"),
                 ("Space", "Toggle selected task or subtask"),
-                ("Delete", "Delete selected task, subtask or idea"),
+                ("Delete", "Delete selected item (confirmation)"),
             ]
         ))
 

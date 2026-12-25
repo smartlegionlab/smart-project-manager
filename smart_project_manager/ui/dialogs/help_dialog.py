@@ -52,28 +52,29 @@ class HelpDialog(QDialog):
         content_layout.addWidget(self._make_section(
             "WORKSPACE LAYOUT",
             """<ul style='color: #ddd; margin: 0; padding-left: 18px;'>
-            <li>The window has a navigation column on the left and a workspace on the right</li>
-            <li>Left column: <b>PROJECTS</b> on top, <b>IDEAS</b> below, separated by a draggable splitter</li>
-            <li>The workspace starts with a breadcrumb bar: <b>Projects &gt; Project &gt; Task</b>. Click any segment to navigate</li>
-            <li>Below the breadcrumb: a compact project summary card with a <b>Details</b> toggle</li>
-            <li>The <b>TASKS</b> list sits on the left of the workspace and the selected task with its <b>SUBTASKS</b> on the right</li>
-            <li>All splitter handles are draggable. Panes never collapse completely</li>
-            <li><b>Focus mode</b> (<code>Ctrl+B</code>) hides the navigation column so the workspace uses the full width</li>
-            <li>Panel headers show live counters, for example <b>TASKS (5)</b></li>
-            <li>The global statistics panel is in the status bar at the bottom</li>
-            <li>Window geometry, splitter sizes, filters and the last selection are restored on the next launch</li>
+            <li>The window has a navigation sidebar on the left and a single workspace on the right</li>
+            <li>Sidebar sections: <b>Overview</b>, <b>Ideas</b> and the project list</li>
+            <li><b>Overview</b> is the start screen: project cards with progress, active tasks, overdue count and an <b>Open</b> action</li>
+            <li>Opening a project replaces the workspace content with the project screen and the full task list</li>
+            <li>The task inspector opens on the right only when a task is selected</li>
+            <li><b>Ideas</b> is a separate workspace opened from the sidebar, not a permanent pane</li>
+            <li>Breadcrumbs show <b>Overview &gt; Project &gt; Task</b>. <b>Back</b> closes the inspector first, then returns to Overview</li>
+            <li><b>Focus mode</b> (<code>Ctrl+B</code>) hides the sidebar so the workspace uses the full width</li>
+            <li>The global statistics bar sits under the top bar and can be toggled with <code>Ctrl+Shift+H</code></li>
+            <li><code>Ctrl+1</code>, <code>Ctrl+2</code> and <code>Ctrl+3</code> switch between Overview, the current project and Ideas</li>
+            <li>Window geometry, sidebar width, inspector width and filters are restored on the next launch; the start screen is always Overview</li>
             </ul>"""
         ))
 
         content_layout.addWidget(self._make_section(
             "FIRST STEPS",
             """<ol style='color: #ddd; margin: 0; padding-left: 20px;'>
-            <li>Click <b>+ Add</b> in the <b>PROJECTS</b> pane or use <b>File -&gt; New Project</b> (<code>Ctrl+N</code>).</li>
-            <li>Select the new project. The project summary and the <b>TASKS</b> list update automatically.</li>
-            <li>Type a task title in the field at the bottom of the <b>TASKS</b> pane and press <code>Enter</code>. For description, priority or due date, use <b>+ Add</b> or <code>Ctrl+T</code>.</li>
-            <li>Select the task. The task header and the <b>SUBTASKS</b> list update automatically.</li>
-            <li>Type a subtask title in the field at the bottom of the <b>SUBTASKS</b> pane and press <code>Enter</code>. Use <b>+ Add</b> or <code>Ctrl+Shift+T</code> to set priority.</li>
-            <li>Capture an idea by typing in the field at the bottom of the <b>IDEAS</b> pane and pressing <code>Enter</code>.</li>
+            <li>Launch the app. It opens on <b>Overview</b>.</li>
+            <li>Click <b>+ Add Project</b> on Overview or use <b>File -&gt; New Project</b> (<code>Ctrl+N</code>).</li>
+            <li>Open the project from the sidebar or from its Overview card.</li>
+            <li>Type a task title in the field at the bottom of the task list and press <code>Enter</code>.</li>
+            <li>Click the task to open the inspector. Add subtasks in the field at the bottom of the inspector.</li>
+            <li>Click <b>Ideas</b> in the sidebar to capture an idea. Type in the quick-add field and press <code>Enter</code>.</li>
             <li>Press <code>Ctrl+K</code> at any time to search everything or run a command.</li>
             </ol>"""
         ))
@@ -81,24 +82,27 @@ class HelpDialog(QDialog):
         content_layout.addWidget(self._make_section(
             "SEARCH, FILTERS AND COMMAND PALETTE",
             """<ul style='color: #ddd; margin: 0; padding-left: 18px;'>
-            <li>Each pane has its own search box: <b>Search projects...</b>, <b>Search tasks...</b>, <b>Search subtasks...</b>, <b>Search ideas...</b></li>
+            <li>The task list has a search box that filters tasks of the current project by title and description</li>
+            <li>The task inspector has a search box that filters subtasks by title</li>
+            <li>The <b>Ideas</b> workspace has a search box that filters ideas by text</li>
             <li>Search is case-insensitive and matches substrings</li>
-            <li>Projects filter by name and description, tasks by title and description, subtasks by title, ideas by text</li>
-            <li>The <b>TASKS</b> pane has filter chips: <b>All</b>, <b>Active</b>, <b>Done</b>, <b>Overdue</b>, each with a live count</li>
-            <li>The <b>SUBTASKS</b> pane has filter chips: <b>All</b>, <b>Active</b>, <b>Done</b>, each with a live count</li>
-            <li>Search and filters work together. Panel counters always show the total count, not the filtered count</li>
+            <li>The task list has filter chips: <b>All</b>, <b>Active</b>, <b>Done</b>, <b>Overdue</b>, each with a live count</li>
+            <li>The inspector has subtask filter chips: <b>All</b>, <b>Active</b>, <b>Done</b>, each with a live count</li>
+            <li>Search and filters work together. Section labels always show the total count, not the filtered count</li>
             <li><b>Command palette</b> (<code>Ctrl+K</code>): search across projects, tasks, subtasks and ideas, or run actions such as New Task, Export and Focus Mode</li>
             <li><b>Global search</b> (<code>Ctrl+F</code>) opens the same palette for a quick jump to any object</li>
-            <li>Selection is preserved across CRUD operations, even if the current project or task is temporarily filtered out</li>
+            <li>Switching projects closes the inspector; reopening a task takes one click or <code>Enter</code></li>
             </ul>"""
         ))
 
         content_layout.addWidget(self._make_section(
             "SORTING",
             """<ul style='color: #ddd; margin: 0; padding-left: 18px;'>
-            <li>Projects are ordered by creation time, oldest first</li>
+            <li>Sidebar projects are ordered by creation time, oldest first</li>
+            <li>Overview cards are ordered by last update, newest first</li>
             <li>Tasks inside a project are ordered by creation time, oldest first</li>
             <li>Subtasks inside a task are ordered by creation time, oldest first</li>
+            <li>Ideas are ordered by creation time, newest first</li>
             <li>Manual ordering is not supported at the moment</li>
             </ul>"""
         ))
@@ -109,11 +113,12 @@ class HelpDialog(QDialog):
             <li>Name up to 100 characters, description up to 2000 characters, author up to 50 characters, all with live counters in the dialog.</li>
             <li>Author and link are optional and can be set during creation and edited later.</li>
             <li>The link is validated: a scheme such as <code>https://</code> is required.</li>
-            <li>The project card shows the name, status badge, overall progress, task and subtask counters. <b>Details</b> reveals author, link, creation date, update date and description.</li>
-            <li>Full CRUD: right-click in the list, <b>Edit -&gt; Edit Project</b> (<code>Ctrl+E</code>), <b>Edit -&gt; Delete Project</b> (<code>Ctrl+D</code>), or the <b>Edit</b> / <b>Delete</b> buttons on the card.</li>
+            <li>Overview cards show progress, active tasks, overdue count and last update. Click <b>Open</b> or double-click a card.</li>
+            <li>The project screen header shows the name, status badge, overall progress, task and subtask counters. <b>Details</b> reveals author, link, creation date, update date and description.</li>
+            <li>Full CRUD: the project screen buttons, <b>Edit -&gt; Edit Project</b> (<code>Ctrl+E</code>), <b>Edit -&gt; Delete Project</b> (<code>Ctrl+D</code>).</li>
+            <li>Deleting a project always requires confirmation. If the project contains tasks, you must type its name; the dialog lists how many tasks and subtasks will be deleted.</li>
+            <li>Deleting a project is undoable: use <b>Undo</b> in the toast or <code>Ctrl+Z</code>.</li>
             <li>Right-click a project and choose <b>Export to Markdown...</b> to save the project as a Markdown document with its author, tasks and subtasks.</li>
-            <li>Deleting a project is recoverable: use <b>Undo</b> in the toast or <code>Ctrl+Z</code>.</li>
-            <li>When no project is selected, the card shows a placeholder, so the pane never looks empty.</li>
             </ul>"""
         ))
 
@@ -123,12 +128,12 @@ class HelpDialog(QDialog):
             <li>Title up to 100 characters, description up to 2000 characters, both with live counters in the dialog.</li>
             <li>Each row shows a completion checkbox, the title, the priority, subtask progress (<b>done/total</b> with a mini bar) and the due date.</li>
             <li><b>Overdue Nd</b> is shown in red when the due date has passed and the task is not completed.</li>
-            <li><b>Quick add:</b> type a title in the field at the bottom of the pane and press <code>Enter</code>. The task is created with low priority and no due date.</li>
-            <li>Double-click a row, or press <code>Enter</code>, to edit. Press <code>Space</code> to toggle completion, <code>Delete</code> to remove.</li>
+            <li><b>Quick add:</b> type a title in the field at the bottom of the task list and press <code>Enter</code>. The task is created with low priority and no due date.</li>
+            <li>Click a row, double-click it, or press <code>Enter</code> to open the task inspector. Press <code>Space</code> to toggle completion, <code>Delete</code> to remove after confirmation.</li>
             <li>Each row has a <b>...</b> menu with <b>Edit Task</b> and <b>Delete Task</b>.</li>
-            <li>Task completion is manual: use the checkbox, the task header, or <code>Space</code>. Subtask completion does not auto-complete the parent.</li>
-            <li><b>Clear Completed</b> is in the <b>...</b> menu of the <b>TASKS</b> header. It is undoable.</li>
-            <li>Full CRUD: right-click in the list, <b>Edit -&gt; Edit Task</b> (<code>Ctrl+Shift+E</code>), <b>Edit -&gt; Delete Task</b> (<code>Ctrl+Shift+D</code>), or the buttons in the task header.</li>
+            <li>Task completion is manual: use the checkbox, the inspector, or <code>Space</code>. Subtask completion does not auto-complete the parent.</li>
+            <li><b>Clear Completed</b> is in the <b>...</b> menu of the task list header. It requires confirmation and is undoable.</li>
+            <li>Full CRUD: the inspector, context menu, <b>Edit -&gt; Edit Task</b> (<code>Ctrl+Shift+E</code>), <b>Edit -&gt; Delete Task</b> (<code>Ctrl+Shift+D</code>).</li>
             </ul>"""
         ))
 
@@ -137,12 +142,13 @@ class HelpDialog(QDialog):
             """<ul style='color: #ddd; margin: 0; padding-left: 18px;'>
             <li>Subtasks are simplified: title and priority only.</li>
             <li>Title up to 100 characters, with a live counter in the dialog.</li>
+            <li>The subtask list lives in the task inspector and has <b>All</b>, <b>Active</b>, <b>Done</b> filters with counts and a search box.</li>
             <li>Toggle completion with the checkbox on the row, or press <code>Space</code> on the selected row.</li>
-            <li><b>Quick add:</b> type a title in the field at the bottom of the <b>SUBTASKS</b> pane and press <code>Enter</code>.</li>
-            <li>Double-click a row, or press <code>Enter</code>, to edit. Press <code>Delete</code> to remove.</li>
-            <li><b>Clear Completed</b> is in the <b>...</b> menu of the <b>SUBTASKS</b> header. It is undoable.</li>
+            <li><b>Quick add:</b> type a title in the field at the bottom of the inspector and press <code>Enter</code>.</li>
+            <li>Double-click a row, or press <code>Enter</code>, to edit. Press <code>Delete</code> to remove after confirmation.</li>
+            <li><b>Clear Completed</b> is in the <b>...</b> menu of the inspector. It requires confirmation and is undoable.</li>
             <li>Subtask completion does not change the parent task status. The task must be completed manually.</li>
-            <li>Full CRUD: right-click in the list, the row <b>...</b> menu, or <b>+ Add</b> in the pane header.</li>
+            <li>Full CRUD: the inspector, context menu, the row <b>...</b> menu.</li>
             </ul>"""
         ))
 
@@ -150,35 +156,41 @@ class HelpDialog(QDialog):
             "IDEAS",
             """<ul style='color: #ddd; margin: 0; padding-left: 18px;'>
             <li>Ideas are short standalone notes for the future: plain text plus a creation date. They are neither tasks nor subtasks.</li>
-            <li>The <b>IDEAS</b> pane sits under <b>PROJECTS</b>; drag the splitter handle to resize both.</li>
+            <li>Ideas live in a dedicated workspace opened from the sidebar; they do not occupy the project workspace.</li>
             <li>Text up to 500 characters with a live counter in the dialog. Newest ideas are listed first.</li>
-            <li><b>Quick capture:</b> type in the field at the bottom of the pane and press <code>Enter</code>.</li>
-            <li>Double-click a row to edit. Press <code>Delete</code> to remove.</li>
+            <li><b>Quick capture:</b> type in the field at the bottom of the Ideas workspace and press <code>Enter</code>.</li>
+            <li>Double-click a row to edit. Press <code>Delete</code> to remove after confirmation.</li>
             <li>Each row has a <b>...</b> menu with <b>Edit Idea</b>, <b>Create Task from Idea</b>, <b>Create Project from Idea</b> and <b>Delete Idea</b>.</li>
-            <li>Full CRUD also via the context menu, <b>+ Add</b>, and <b>File -&gt; New Idea</b> (<code>Ctrl+Shift+I</code>).</li>
-            <li>The pane header shows the total count, for example <b>IDEAS (4)</b>, and the status bar shows the global idea counter.</li>
+            <li>Full CRUD also via the context menu, <b>+ Add Idea</b>, and <b>File -&gt; New Idea</b> (<code>Ctrl+Shift+I</code>).</li>
+            <li>Deleting an idea requires confirmation and is undoable.</li>
             </ul>"""
         ))
 
         content_layout.addWidget(self._make_section(
-            "UNDO AND LAYOUT PERSISTENCE",
+            "CONFIRMATIONS AND UNDO",
             """<ul style='color: #ddd; margin: 0; padding-left: 18px;'>
-            <li>Deleting a project, task, subtask or idea shows a toast with an <b>Undo</b> button</li>
+            <li>Every destructive action requires confirmation: deleting a project, task, subtask or idea, and clearing completed items</li>
+            <li>Deleting a project with tasks requires typing the project name; the delete button stays disabled until it matches</li>
+            <li>The project confirmation lists how many tasks and subtasks will be deleted and previews the first tasks</li>
+            <li><code>Cancel</code> is the default action for regular confirmations and <code>Esc</code> closes the dialog without changes</li>
+            <li>The <code>Delete</code> key on a list opens the same confirmation; it never deletes directly</li>
+            <li>After a confirmed action, a toast with an <b>Undo</b> button appears</li>
             <li>The same action is available from <b>Edit -&gt; Undo Last Delete or Clear</b> (<code>Ctrl+Z</code>)</li>
-            <li>Clearing completed tasks or subtasks is also undoable as a single step</li>
+            <li>Clearing completed tasks or subtasks is undoable as a single step</li>
             <li>Only the most recent destructive action is kept in the undo buffer</li>
-            <li>The window geometry, splitter sizes, focus mode, project details state, filters and the last selected project, task and idea are restored on the next launch</li>
+            <li>Window geometry, sidebar width, inspector width, filters, focus mode and the last context are restored on the next launch</li>
             <li>UI state is stored separately from project data and survives restarts</li>
             </ul>"""
         ))
 
         content_layout.addWidget(self._make_section(
-            "STABLE SELECTION",
+            "SELECTION AND CONTEXT",
             """<ul style='color: #ddd; margin: 0; padding-left: 18px;'>
-            <li>Selection in the project, task, subtask and idea lists is preserved across every CRUD operation.</li>
-            <li>Select a project, select a task, create a subtask - project and task selection stay in place.</li>
-            <li>Switch to another project and come back - the previously selected task is restored.</li>
-            <li>Programmatic selection updates never emit change signals, and a single reload path restores everything consistently.</li>
+            <li>Selection is preserved during CRUD operations on the current screen.</li>
+            <li>Select a project, open a task, create a subtask - the task and project stay in place.</li>
+            <li>Switching projects closes the inspector and clears the selected task.</li>
+            <li>The last project, task and idea are remembered as context for the command palette and <code>Ctrl+2</code>, but the app still starts on Overview.</li>
+            <li>Programmatic selection updates never emit change signals.</li>
             </ul>"""
         ))
 
@@ -205,21 +217,26 @@ class HelpDialog(QDialog):
         content_layout.addWidget(self._make_section(
             "KEYBOARD SHORTCUTS",
             """<table style='color: #ddd; font-size: 12px; border-collapse: collapse;'>
+            <tr><td style='padding: 3px 16px 3px 0;'><code>Ctrl+1</code></td><td>Show Overview</td></tr>
+            <tr><td style='padding: 3px 16px 3px 0;'><code>Ctrl+2</code></td><td>Open the current or first project</td></tr>
+            <tr><td style='padding: 3px 16px 3px 0;'><code>Ctrl+3</code></td><td>Open Ideas</td></tr>
             <tr><td style='padding: 3px 16px 3px 0;'><code>Ctrl+K</code></td><td>Command palette / global search</td></tr>
             <tr><td style='padding: 3px 16px 3px 0;'><code>Ctrl+F</code></td><td>Global search</td></tr>
             <tr><td style='padding: 3px 16px 3px 0;'><code>Ctrl+B</code></td><td>Toggle focus mode</td></tr>
+            <tr><td style='padding: 3px 16px 3px 0;'><code>Ctrl+Shift+H</code></td><td>Toggle the statistics bar</td></tr>
             <tr><td style='padding: 3px 16px 3px 0;'><code>Ctrl+Z</code></td><td>Undo the last delete or clear</td></tr>
+            <tr><td style='padding: 3px 16px 3px 0;'><code>Esc</code></td><td>Close the task inspector or cancel a dialog</td></tr>
             <tr><td style='padding: 3px 16px 3px 0;'><code>Ctrl+N</code></td><td>New project</td></tr>
             <tr><td style='padding: 3px 16px 3px 0;'><code>Ctrl+T</code></td><td>New task in the current project</td></tr>
             <tr><td style='padding: 3px 16px 3px 0;'><code>Ctrl+Shift+T</code></td><td>New subtask in the current task</td></tr>
             <tr><td style='padding: 3px 16px 3px 0;'><code>Ctrl+Shift+I</code></td><td>New idea</td></tr>
             <tr><td style='padding: 3px 16px 3px 0;'><code>Ctrl+Alt+E</code></td><td>Edit selected idea</td></tr>
-            <tr><td style='padding: 3px 16px 3px 0;'><code>Ctrl+Alt+R</code></td><td>Delete selected idea</td></tr>
+            <tr><td style='padding: 3px 16px 3px 0;'><code>Ctrl+Alt+R</code></td><td>Delete selected idea (confirmation)</td></tr>
             <tr><td style='padding: 3px 16px 3px 0;'><code>Ctrl+E</code></td><td>Edit current project</td></tr>
-            <tr><td style='padding: 3px 16px 3px 0;'><code>Ctrl+D</code></td><td>Delete current project</td></tr>
+            <tr><td style='padding: 3px 16px 3px 0;'><code>Ctrl+D</code></td><td>Delete current project (confirmation)</td></tr>
             <tr><td style='padding: 3px 16px 3px 0;'><code>Ctrl+Shift+E</code></td><td>Edit current task</td></tr>
-            <tr><td style='padding: 3px 16px 3px 0;'><code>Ctrl+Shift+D</code></td><td>Delete current task</td></tr>
-            <tr><td style='padding: 3px 16px 3px 0;'><code>Ctrl+I</code></td><td>Import</td></tr>
+            <tr><td style='padding: 3px 16px 3px 0;'><code>Ctrl+Shift+D</code></td><td>Delete current task (confirmation)</td></tr>
+            <tr><td style='padding: 3px 16px 3px 0;'><code>Ctrl+I</code></td><td>Import (confirmation)</td></tr>
             <tr><td style='padding: 3px 16px 3px 0;'><code>Ctrl+Shift+S</code></td><td>Export JSON</td></tr>
             <tr><td style='padding: 3px 16px 3px 0;'><code>Ctrl+Shift+M</code></td><td>Export current project to Markdown</td></tr>
             <tr><td style='padding: 3px 16px 3px 0;'><code>F5</code></td><td>Refresh view</td></tr>
@@ -227,9 +244,9 @@ class HelpDialog(QDialog):
             <tr><td style='padding: 3px 16px 3px 0;'><code>Ctrl+/</code></td><td>Show keyboard shortcuts</td></tr>
             <tr><td style='padding: 3px 16px 3px 0;'><code>Ctrl+A</code></td><td>Open about</td></tr>
             <tr><td style='padding: 3px 16px 3px 0;'><code>Ctrl+Q</code></td><td>Exit application</td></tr>
-            <tr><td style='padding: 3px 16px 3px 0;'><code>Enter</code></td><td>Edit selected task, subtask or idea</td></tr>
+            <tr><td style='padding: 3px 16px 3px 0;'><code>Enter</code></td><td>Open the inspector or edit the selected item</td></tr>
             <tr><td style='padding: 3px 16px 3px 0;'><code>Space</code></td><td>Toggle selected task or subtask</td></tr>
-            <tr><td style='padding: 3px 16px 3px 0;'><code>Delete</code></td><td>Delete selected task, subtask or idea</td></tr>
+            <tr><td style='padding: 3px 16px 3px 0;'><code>Delete</code></td><td>Delete selected item (confirmation)</td></tr>
             <tr><td style='padding: 3px 16px 3px 0;'><code>Enter</code></td><td>Submit a quick-add field (tasks, subtasks, ideas)</td></tr>
             </table>"""
         ))

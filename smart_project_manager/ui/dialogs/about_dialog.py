@@ -67,11 +67,14 @@ class AboutDialog(QDialog):
         content_layout.addWidget(self._make_section(
             "WORKSPACE",
             """<ul style='color: #ddd; margin: 0; padding-left: 18px;'>
-            <li>Resizable splitter workspace with project, ideas, task and subtask panes</li>
-            <li>Breadcrumb navigation: Projects &gt; Project &gt; Task</li>
-            <li>Compact project summary with collapsible details</li>
+            <li>Navigation sidebar: Overview, Ideas and the project list</li>
+            <li>Overview is the start screen with project cards, progress and overdue counts</li>
+            <li>Project screen with a full-width task list and filters</li>
+            <li>Task inspector opens on demand and contains subtasks</li>
+            <li>Breadcrumbs: Overview &gt; Project &gt; Task</li>
             <li>Focus mode hides the navigation column</li>
-            <li>Window layout, filters and last selection are restored on launch</li>
+            <li>Global statistics bar under the top bar, toggle with Ctrl+Shift+H</li>
+            <li>Window layout, filters and context are restored on launch; the start screen is Overview</li>
             </ul>"""
         ))
 
@@ -84,6 +87,7 @@ class AboutDialog(QDialog):
             <li>Task filters: All, Active, Done, Overdue; subtask filters: All, Active, Done</li>
             <li>Completion checkboxes on task and subtask rows</li>
             <li>Command palette and global search (Ctrl+K, Ctrl+F)</li>
+            <li>Confirmation dialogs for every destructive action; project deletion requires typing its name</li>
             <li>Undo for deletes and clear-completed actions (Ctrl+Z)</li>
             <li>Convert ideas into tasks or projects</li>
             <li>JSON export and import; Markdown export for a single project</li>
