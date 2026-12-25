@@ -1,8 +1,11 @@
-from PyQt5.QtWidgets import (
-    QDialog, QVBoxLayout, QHBoxLayout, QLabel, QPushButton,
-    QScrollArea, QWidget, QFrame
-)
+# Copyright (©) 2026, Alexander Suvorov. All rights reserved.
 from PyQt5.QtCore import Qt
+from PyQt5.QtWidgets import (
+    QDialog, QHBoxLayout, QLabel, QPushButton, QFrame, QVBoxLayout
+)
+
+from smart_project_manager.ui import theme
+from smart_project_manager.ui.dialogs.info_view import InfoView
 
 
 class ShortcutsDialog(QDialog):
@@ -12,6 +15,7 @@ class ShortcutsDialog(QDialog):
         self.setMinimumWidth(600)
         self.setMinimumHeight(620)
         self.setModal(True)
+        self.setStyleSheet(f"QDialog {{ background-color: {theme.BACKGROUND}; }}")
 
         self.setup_ui()
         self.center_dialog()
@@ -22,7 +26,7 @@ class ShortcutsDialog(QDialog):
         layout.setContentsMargins(0, 0, 0, 0)
 
         header = QFrame()
-        header.setStyleSheet("QFrame { background-color: #1e2026; }")
+        header.setStyleSheet(f"QFrame {{ background-color: {theme.SURFACE_RAISED}; }}")
         header.setFixedHeight(70)
 
         header_layout = QVBoxLayout(header)
@@ -30,122 +34,18 @@ class ShortcutsDialog(QDialog):
 
         title_label = QLabel("Keyboard Shortcuts")
         title_label.setStyleSheet(
-            "QLabel { color: #007acc; font-size: 20px; font-weight: bold; }"
+            f"QLabel {{ color: {theme.ACCENT}; font-size: 20px; font-weight: bold; }}"
         )
         title_label.setAlignment(Qt.AlignCenter)
         header_layout.addWidget(title_label)
-
         layout.addWidget(header)
 
-        scroll_area = QScrollArea()
-        scroll_area.setWidgetResizable(True)
-        scroll_area.setFrameShape(QFrame.NoFrame)
-        scroll_area.setStyleSheet("QScrollArea { background-color: #181a1e; border: none; }")
-
-        content_widget = QWidget()
-        content_widget.setStyleSheet("background-color: #181a1e;")
-        content_layout = QVBoxLayout(content_widget)
-        content_layout.setContentsMargins(24, 20, 24, 20)
-        content_layout.setSpacing(14)
-
-        content_layout.addWidget(self._make_section(
-            "NAVIGATION",
-            [
-                ("Ctrl+1", "Show Overview"),
-                ("Ctrl+2", "Open the current or first project"),
-                ("Ctrl+3", "Open Ideas"),
-                ("Ctrl+K", "Command palette and global search"),
-                ("Ctrl+F", "Global search"),
-                ("Ctrl+B", "Toggle focus mode"),
-                ("Ctrl+Shift+H", "Toggle the statistics bar"),
-                ("Esc", "Close the task inspector"),
-                ("Ctrl+Z", "Undo the last delete or clear"),
-            ]
-        ))
-
-        content_layout.addWidget(self._make_section(
-            "PROJECTS",
-            [
-                ("Ctrl+N", "New project"),
-                ("Ctrl+E", "Edit current project"),
-                ("Ctrl+D", "Delete current project (confirmation)"),
-            ]
-        ))
-
-        content_layout.addWidget(self._make_section(
-            "TASKS",
-            [
-                ("Ctrl+T", "New task in current project"),
-                ("Ctrl+Shift+E", "Edit current task"),
-                ("Ctrl+Shift+D", "Delete current task (confirmation)"),
-            ]
-        ))
-
-        content_layout.addWidget(self._make_section(
-            "SUBTASKS",
-            [
-                ("Ctrl+Shift+T", "New subtask in current task"),
-            ]
-        ))
-
-        content_layout.addWidget(self._make_section(
-            "IDEAS",
-            [
-                ("Ctrl+Shift+I", "New idea"),
-                ("Ctrl+Alt+E", "Edit selected idea"),
-                ("Ctrl+Alt+R", "Delete selected idea"),
-            ]
-        ))
-
-        content_layout.addWidget(self._make_section(
-            "LISTS AND QUICK ADD",
-            [
-                ("Enter", "Open the inspector or edit the selected item"),
-                ("Enter", "Submit a quick-add field"),
-                ("Space", "Toggle selected task or subtask"),
-                ("Delete", "Delete selected item (confirmation)"),
-            ]
-        ))
-
-        content_layout.addWidget(self._make_section(
-            "DATA",
-            [
-                ("Ctrl+I", "Import data"),
-                ("Ctrl+Shift+S", "Export data as JSON"),
-                ("Ctrl+Shift+M", "Export current project to Markdown"),
-            ]
-        ))
-
-        content_layout.addWidget(self._make_section(
-            "VIEW",
-            [
-                ("F5", "Refresh view"),
-                ("Ctrl+/", "Show this dialog"),
-            ]
-        ))
-
-        content_layout.addWidget(self._make_section(
-            "HELP",
-            [
-                ("F1", "Open help"),
-                ("Ctrl+A", "Open about"),
-            ]
-        ))
-
-        content_layout.addWidget(self._make_section(
-            "APPLICATION",
-            [
-                ("Ctrl+Q", "Exit application"),
-            ]
-        ))
-
-        content_layout.addStretch()
-
-        scroll_area.setWidget(content_widget)
-        layout.addWidget(scroll_area)
+        self.view = InfoView(self)
+        self.view.set_document_html(self._build_html())
+        layout.addWidget(self.view, 1)
 
         button_panel = QFrame()
-        button_panel.setStyleSheet("QFrame { background-color: #1e2026; }")
+        button_panel.setStyleSheet(f"QFrame {{ background-color: {theme.SURFACE_RAISED}; }}")
         button_panel.setFixedHeight(60)
 
         button_layout = QHBoxLayout(button_panel)
@@ -155,51 +55,77 @@ class ShortcutsDialog(QDialog):
         ok_button = QPushButton("Close")
         ok_button.setFixedSize(110, 36)
         ok_button.setCursor(Qt.PointingHandCursor)
-        ok_button.setStyleSheet(
-            "QPushButton { background-color: #007acc; color: white; font-weight: bold; "
-            "border: none; border-radius: 5px; padding: 8px 16px; }"
-            "QPushButton:hover { background-color: #0066b3; }"
-            "QPushButton:pressed { background-color: #005a99; }"
-        )
+        ok_button.setStyleSheet(theme.flat_button_style("accent"))
         ok_button.clicked.connect(self.accept)
         button_layout.addWidget(ok_button)
-
         layout.addWidget(button_panel)
 
-    def _make_section(self, title, items):
-        frame = QFrame()
-        frame.setStyleSheet("QFrame { background-color: transparent; }")
-        frame_layout = QVBoxLayout(frame)
-        frame_layout.setContentsMargins(0, 0, 0, 0)
-        frame_layout.setSpacing(6)
+    def _build_html(self) -> str:
+        sections = [
+            ("NAVIGATION", [
+                ("Ctrl+1", "Show Overview"),
+                ("Ctrl+2", "Open the current or first project"),
+                ("Ctrl+3", "Open Ideas"),
+                ("Ctrl+K", "Command palette and global search"),
+                ("Ctrl+F", "Global search"),
+                ("Ctrl+B", "Toggle focus mode"),
+                ("Ctrl+Shift+H", "Toggle the statistics panel"),
+                ("Esc", "Close the task inspector"),
+                ("Ctrl+Z", "Undo the last delete or clear"),
+            ]),
+            ("PROJECTS", [
+                ("Ctrl+N", "New project"),
+                ("Ctrl+E", "Edit current project"),
+                ("Ctrl+D", "Delete current project (confirmation)"),
+            ]),
+            ("TASKS", [
+                ("Ctrl+T", "New task in current project"),
+                ("Ctrl+Shift+E", "Edit current task"),
+                ("Ctrl+Shift+D", "Delete current task (confirmation)"),
+            ]),
+            ("SUBTASKS", [
+                ("Ctrl+Shift+T", "New subtask in current task"),
+            ]),
+            ("IDEAS", [
+                ("Ctrl+Shift+I", "New idea"),
+                ("Ctrl+Alt+E", "Edit selected idea"),
+                ("Ctrl+Alt+R", "Delete selected idea (confirmation)"),
+            ]),
+            ("LISTS AND QUICK ADD", [
+                ("Enter", "Open the inspector or edit the selected item"),
+                ("Enter", "Submit a quick-add field"),
+                ("Space", "Toggle selected task or subtask"),
+                ("Delete", "Delete selected item (confirmation)"),
+            ]),
+            ("DATA", [
+                ("Ctrl+I", "Import data (confirmation)"),
+                ("Ctrl+Shift+S", "Export data as JSON"),
+                ("Ctrl+Shift+M", "Export current project to Markdown"),
+            ]),
+            ("VIEW", [
+                ("F5", "Refresh view"),
+                ("Ctrl+/", "Show this dialog"),
+            ]),
+            ("HELP", [
+                ("F1", "Open help"),
+                ("Ctrl+A", "Open about"),
+            ]),
+            ("APPLICATION", [
+                ("Ctrl+Q", "Exit application"),
+            ]),
+        ]
 
-        title_label = QLabel(title)
-        title_label.setStyleSheet(
-            "QLabel { color: #007acc; font-size: 11px; font-weight: bold; letter-spacing: 1px; }"
-        )
-        frame_layout.addWidget(title_label)
-
-        for key, description in items:
-            row = QWidget()
-            row_layout = QHBoxLayout(row)
-            row_layout.setContentsMargins(0, 2, 0, 2)
-            row_layout.setSpacing(20)
-
-            key_label = QLabel(key)
-            key_label.setFixedWidth(140)
-            key_label.setStyleSheet(
-                "QLabel { color: #2ecc71; font-family: Consolas, monospace; "
-                "font-size: 12px; font-weight: bold; }"
-            )
-            row_layout.addWidget(key_label)
-
-            desc_label = QLabel(description)
-            desc_label.setStyleSheet("QLabel { color: #ddd; font-size: 12px; }")
-            row_layout.addWidget(desc_label, 1)
-
-            frame_layout.addWidget(row)
-
-        return frame
+        html = []
+        for title, items in sections:
+            html.append(f"<h3>{title}</h3>")
+            html.append("<table style='border-collapse: collapse;'>")
+            for key, description in items:
+                html.append(
+                    f"<tr><td style='padding: 3px 18px 3px 0;'>"
+                    f"<code>{key}</code></td><td>{description}</td></tr>"
+                )
+            html.append("</table>")
+        return "".join(html)
 
     def center_dialog(self):
         if self.parent():
