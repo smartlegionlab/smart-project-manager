@@ -74,7 +74,7 @@ class OverviewView(QWidget):
                 margin: 2px 0px;
             }}
             QListWidget::item:hover {{
-                background-color: {theme.SURFACE_RAISED};
+                background-color: {theme.SURFACE_HOVER};
                 border: 1px solid {theme.BORDER};
             }}
             QListWidget::item:selected {{
@@ -282,7 +282,13 @@ class OverviewView(QWidget):
         bar.setFixedSize(110, 6)
         bar.setRange(0, 100)
         bar.setValue(int(round(progress)))
-        bar.setStyleSheet(theme.progress_bar_style(theme.SUCCESS))
+        bar.setStyleSheet(
+            theme.progress_bar_style(
+                theme.SUCCESS,
+                background=theme.SURFACE_RAISED,
+                border=theme.BORDER_STRONG
+            )
+        )
         progress_row.addWidget(bar)
 
         percent = QLabel(f"{progress:.0f}%")

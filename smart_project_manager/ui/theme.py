@@ -234,16 +234,21 @@ def checkbox_style() -> str:
     """
 
 
-def progress_bar_style(color: str, background: str = SURFACE_RAISED) -> str:
+def progress_bar_style(
+        color: str,
+        background: str = SURFACE_RAISED,
+        border: str = None
+) -> str:
+    border_rule = f"border: 1px solid {border};" if border else "border: none;"
     return f"""
         QProgressBar {{
-            border: none;
+            {border_rule}
             border-radius: 3px;
             background-color: {background};
         }}
         QProgressBar::chunk {{
             background-color: {color};
-            border-radius: 3px;
+            border-radius: 2px;
         }}
     """
 
