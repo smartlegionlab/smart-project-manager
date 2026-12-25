@@ -33,7 +33,7 @@
 *   Opening a project switches the workspace to a single project screen with the full task list
 *   `Ideas` is a separate workspace, not a permanent pane under the project list
 *   Focus mode (`Ctrl+B`) hides the sidebar and gives the workspace the full window width
-*   The global statistics bar is always visible under the top bar and can be toggled with `Ctrl+Shift+H`
+*   The global statistics panel is always visible in the status bar at the bottom and can be toggled with `Ctrl+Shift+H`
 *   Breadcrumb navigation (`Overview > Project > Task`) reflects the current location; `Back` returns to the previous level
 *   The task inspector opens on demand on the right and does not permanently shrink the task list
 
@@ -111,8 +111,8 @@
 ### Progress Tracking & Statistics
 *   Per-project progress bar in the project header and on Overview cards
 *   Per-task progress based on subtasks
-*   Global statistics bar under the top bar (always visible by default): projects, tasks, subtasks, ideas, and completion rates
-*   The statistics bar can be hidden or shown with `Ctrl+Shift+H`
+*   Global statistics panel in the status bar (always visible by default): projects, tasks, subtasks, ideas, and completion rates
+*   The statistics panel uses larger counters and can be hidden or shown with `Ctrl+Shift+H`
 
 ### Export
 *   Export the entire dataset to a JSON file (`File -> Export...`, `Ctrl+Shift+S`)
@@ -310,7 +310,7 @@ rm -rf ~/.smart_project_manager
 *   `Ideas` replaces the workspace content with the ideas list. It is not visible while working on a project.
 *   Breadcrumbs show `Overview > Project > Task`. `Back` returns one level: it closes the inspector first, then returns to Overview.
 *   `Focus` (`Ctrl+B`) hides the sidebar. `Ctrl+1`, `Ctrl+2`, `Ctrl+3` switch between Overview, the current project and Ideas.
-*   The global statistics bar sits under the top bar and can be toggled with `Ctrl+Shift+H`.
+*   The global statistics panel sits in the status bar and can be toggled with `Ctrl+Shift+H`.
 *   Window geometry, sidebar width, inspector width, filters and the last context are restored on the next launch. The initial screen is always Overview.
 
 ### Search, Filters and Command Palette
