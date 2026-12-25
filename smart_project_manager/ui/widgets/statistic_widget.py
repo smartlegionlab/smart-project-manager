@@ -13,8 +13,8 @@ class StatisticsWidget(QWidget):
 
     def setup_ui(self):
         layout = QHBoxLayout(self)
-        layout.setContentsMargins(8, 2, 8, 2)
-        layout.setSpacing(18)
+        layout.setContentsMargins(14, 2, 14, 2)
+        layout.setSpacing(22)
 
         self.projects_label = self._make_stat(layout, "Projects", theme.ACCENT, "0")
         self.tasks_label = self._make_stat(layout, "Tasks", theme.SUCCESS, "0/0")
@@ -38,14 +38,14 @@ class StatisticsWidget(QWidget):
 
         title_label = QLabel(title)
         title_label.setStyleSheet(
-            f"QLabel {{ color: {color}; font-size: 10px; font-weight: bold; "
+            f"QLabel {{ color: {color}; font-size: 11px; font-weight: bold; "
             f"background: transparent; }}"
         )
         box.addWidget(title_label)
 
         value_label = QLabel(initial_value)
         value_label.setStyleSheet(
-            f"QLabel {{ color: {theme.TEXT}; font-size: 11px; font-weight: bold; "
+            f"QLabel {{ color: {theme.TEXT}; font-size: 13px; font-weight: bold; "
             f"background: transparent; }}"
         )
         box.addWidget(value_label)
@@ -56,14 +56,14 @@ class StatisticsWidget(QWidget):
     def _make_progress(self, parent_layout, color):
         text_label = QLabel("0%")
         text_label.setStyleSheet(
-            f"QLabel {{ color: {color}; font-size: 10px; font-weight: bold; "
+            f"QLabel {{ color: {color}; font-size: 11px; font-weight: bold; "
             f"background: transparent; }}"
         )
         parent_layout.addWidget(text_label)
 
         bar = QProgressBar()
         bar.setTextVisible(False)
-        bar.setFixedSize(90, 8)
+        bar.setFixedSize(110, 9)
         bar.setStyleSheet(theme.progress_bar_style(color))
         bar.setValue(0)
         parent_layout.addWidget(bar)

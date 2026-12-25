@@ -5,32 +5,28 @@ from datetime import datetime
 from pathlib import Path
 from typing import Optional
 
-from PyQt5.QtWidgets import (
-    QWidget, QPushButton, QVBoxLayout, QMessageBox, QDialog,
-    QHBoxLayout, QMenu, QAction, QDesktopWidget, QStatusBar, QFileDialog,
-    QMainWindow, QSplitter, QLineEdit, QInputDialog, QToolButton
-)
+from PyQt5.QtCore import QSettings, Qt
 from PyQt5.QtGui import QIcon
-from PyQt5.QtCore import Qt, QSettings
+from PyQt5.QtWidgets import (
+    QAction, QDesktopWidget, QDialog, QFileDialog, QHBoxLayout, QInputDialog,
+    QMainWindow, QMenu, QMessageBox, QSplitter, QStackedWidget, QStatusBar,
+    QVBoxLayout, QWidget
+)
 
 from smart_project_manager.core.managers.project_manager import ProjectManager
 from smart_project_manager.ui import theme
-from smart_project_manager.ui.dialogs.project_dialog import ProjectDialog
-from smart_project_manager.ui.dialogs.task_dialog import TaskDialog
-from smart_project_manager.ui.dialogs.subtask_dialog import SubTaskDialog
+from smart_project_manager.ui.dialogs.confirm_dialog import confirm_destructive
 from smart_project_manager.ui.dialogs.idea_dialog import IdeaDialog
-from smart_project_manager.ui.widgets.project_progress_widget import ProjectProgressWidget
-from smart_project_manager.ui.widgets.project_list_widget import ProjectListWidget
-from smart_project_manager.ui.widgets.idea_list_widget import IdeaListWidget
-from smart_project_manager.ui.widgets.task_list_widget import TaskListWidget
-from smart_project_manager.ui.widgets.subtask_list_widget import SubtaskListWidget
-from smart_project_manager.ui.widgets.statistic_widget import StatisticsWidget
-from smart_project_manager.ui.widgets.task_header_widget import TaskHeaderWidget
-from smart_project_manager.ui.widgets.panel_header import PanelHeader
-from smart_project_manager.ui.widgets.breadcrumb_bar import BreadcrumbBar
-from smart_project_manager.ui.widgets.filter_chip_bar import FilterChipBar
-from smart_project_manager.ui.widgets.quick_add_bar import QuickAddBar
+from smart_project_manager.ui.dialogs.project_dialog import ProjectDialog
+from smart_project_manager.ui.dialogs.subtask_dialog import SubTaskDialog
+from smart_project_manager.ui.dialogs.task_dialog import TaskDialog
+from smart_project_manager.ui.views.ideas_view import IdeasView
+from smart_project_manager.ui.views.overview_view import OverviewView
+from smart_project_manager.ui.views.project_view import ProjectView
+from smart_project_manager.ui.views.sidebar import Sidebar
+from smart_project_manager.ui.views.top_bar import TopBar
 from smart_project_manager.ui.widgets.command_palette import CommandPalette
+from smart_project_manager.ui.widgets.statistic_widget import StatisticsWidget
 from smart_project_manager.ui.widgets.undo_toast import UndoToast
 
 
@@ -44,8 +40,7 @@ class MainWindow(QMainWindow):
         self.current_task_id: Optional[str] = None
         self.current_idea_id: Optional[str] = None
 
-        self._updating = False
-        self._project_search_text = ""
+        self._active_view = "overview"
         self._task_search_text = ""
         self._subtask_search_text = ""
         self._idea_search_text = ""
@@ -55,11 +50,10 @@ class MainWindow(QMainWindow):
         self._focus_mode = False
 
         self.setWindowTitle('Smart Project Manager')
-        self.setMinimumSize(960, 640)
-        self.resize(1360, 820)
+        self.setMinimumSize(1060, 680)
+        self.resize(1380, 860)
 
         self.setup_application_icon()
-
         self.setStyleSheet(theme.app_style())
 
         self.central_widget = QWidget()
@@ -74,7 +68,8 @@ class MainWindow(QMainWindow):
 
         self._restore_layout()
         self._restore_selection_state()
-        self._reload_preserving_selection()
+        self._reload_all()
+        self.show_overview()
 
         self.center_window()
 
@@ -195,6 +190,23 @@ class MainWindow(QMainWindow):
 
         view_menu = menubar.addMenu('View')
 
+        overview_action = QAction('Overview', self)
+        overview_action.setShortcut('Ctrl+1')
+        overview_action.triggered.connect(self.show_overview)
+        view_menu.addAction(overview_action)
+
+        project_action = QAction('Current Project', self)
+        project_action.setShortcut('Ctrl+2')
+        project_action.triggered.connect(self.show_current_project)
+        view_menu.addAction(project_action)
+
+        ideas_action = QAction('Ideas', self)
+        ideas_action.setShortcut('Ctrl+3')
+        ideas_action.triggered.connect(self.show_ideas)
+        view_menu.addAction(ideas_action)
+
+        view_menu.addSeparator()
+
         palette_action = QAction('Command Palette...', self)
         palette_action.setShortcut('Ctrl+K')
         palette_action.triggered.connect(self.show_command_palette)
@@ -209,6 +221,11 @@ class MainWindow(QMainWindow):
         focus_action.setShortcut('Ctrl+B')
         focus_action.triggered.connect(self.toggle_focus_mode)
         view_menu.addAction(focus_action)
+
+        stats_action = QAction('Toggle Statistics', self)
+        stats_action.setShortcut('Ctrl+Shift+H')
+        stats_action.triggered.connect(self.toggle_statistics)
+        view_menu.addAction(stats_action)
 
         view_menu.addSeparator()
 
@@ -238,374 +255,109 @@ class MainWindow(QMainWindow):
 
     def setup_ui(self):
         main_layout = QHBoxLayout(self.central_widget)
-        main_layout.setContentsMargins(12, 12, 12, 12)
+        main_layout.setContentsMargins(0, 0, 0, 0)
         main_layout.setSpacing(0)
 
-        self.main_splitter = QSplitter(Qt.Horizontal)
-        self.main_splitter.setChildrenCollapsible(False)
-        self.main_splitter.setHandleWidth(8)
-
-        left_panel = self._build_left_panel()
-        self.main_splitter.addWidget(left_panel)
-
-        right_panel = self._build_right_panel()
-        self.main_splitter.addWidget(right_panel)
-
-        self.main_splitter.setStretchFactor(0, 0)
-        self.main_splitter.setStretchFactor(1, 1)
-        self.main_splitter.setSizes([320, 980])
-
-        main_layout.addWidget(self.main_splitter)
-
-    def _build_left_panel(self):
-        panel = QWidget()
-        panel.setMinimumWidth(240)
-        layout = QVBoxLayout(panel)
-        layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(0)
-
-        self.left_splitter = QSplitter(Qt.Vertical)
-        self.left_splitter.setChildrenCollapsible(False)
-        self.left_splitter.setHandleWidth(8)
-
-        self.left_splitter.addWidget(self._build_projects_section())
-        self.left_splitter.addWidget(self._build_ideas_section())
-
-        self.left_splitter.setStretchFactor(0, 3)
-        self.left_splitter.setStretchFactor(1, 1)
-        self.left_splitter.setSizes([520, 280])
-
-        layout.addWidget(self.left_splitter)
-
-        return panel
-
-    def _build_projects_section(self):
-        section = QWidget()
-        layout = QVBoxLayout(section)
-        layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(8)
-
-        projects_header_row = QHBoxLayout()
-        projects_header_row.setSpacing(6)
-
-        self.projects_header = PanelHeader("PROJECTS")
-        projects_header_row.addWidget(self.projects_header, 1)
-
-        self.btn_new_project = self._make_flat_button("+ Add", "add")
-        self.btn_new_project.clicked.connect(self.create_project)
-        projects_header_row.addWidget(self.btn_new_project)
-
-        layout.addLayout(projects_header_row)
-
-        self.project_search_input = QLineEdit(self)
-        self.project_search_input.setPlaceholderText("Search projects...")
-        self.project_search_input.setClearButtonEnabled(True)
-        self.project_search_input.textChanged.connect(self.on_project_search_changed)
-        layout.addWidget(self.project_search_input)
-
-        self.project_list = ProjectListWidget(self)
-        self.project_list.project_selected.connect(self.on_project_selected)
-        self.project_list.setContextMenuPolicy(Qt.CustomContextMenu)
-        self.project_list.customContextMenuRequested.connect(self.show_project_context_menu)
-        layout.addWidget(self.project_list, 1)
-
-        return section
-
-    def _build_ideas_section(self):
-        section = QWidget()
-        layout = QVBoxLayout(section)
-        layout.setContentsMargins(0, 8, 0, 0)
-        layout.setSpacing(8)
-
-        ideas_header_row = QHBoxLayout()
-        ideas_header_row.setSpacing(6)
-
-        self.ideas_header = PanelHeader("IDEAS")
-        ideas_header_row.addWidget(self.ideas_header, 1)
-
-        self.btn_new_idea = self._make_flat_button("+ Add", "add")
-        self.btn_new_idea.clicked.connect(self.create_idea)
-        ideas_header_row.addWidget(self.btn_new_idea)
-
-        layout.addLayout(ideas_header_row)
-
-        self.idea_search_input = QLineEdit(self)
-        self.idea_search_input.setPlaceholderText("Search ideas...")
-        self.idea_search_input.setClearButtonEnabled(True)
-        self.idea_search_input.textChanged.connect(self.on_idea_search_changed)
-        layout.addWidget(self.idea_search_input)
-
-        self.idea_list = IdeaListWidget(self)
-        self.idea_list.idea_selected.connect(self.on_idea_selected)
-        self.idea_list.idea_activated.connect(self.edit_idea_by_id)
-        self.idea_list.idea_edit_requested.connect(self.edit_idea_by_id)
-        self.idea_list.idea_delete_requested.connect(self.delete_idea_by_id)
-        self.idea_list.idea_task_requested.connect(self.create_task_from_idea)
-        self.idea_list.idea_project_requested.connect(self.create_project_from_idea)
-        self.idea_list.setContextMenuPolicy(Qt.CustomContextMenu)
-        self.idea_list.customContextMenuRequested.connect(self.show_idea_context_menu)
-        layout.addWidget(self.idea_list, 1)
-
-        self.idea_quick_add = QuickAddBar("Capture an idea, press Enter")
-        self.idea_quick_add.submitted.connect(self.quick_add_idea)
-        layout.addWidget(self.idea_quick_add)
-
-        return section
-
-    def _build_right_panel(self):
-        panel = QWidget()
-        layout = QVBoxLayout(panel)
-        layout.setContentsMargins(8, 0, 0, 0)
-        layout.setSpacing(8)
-
-        self.breadcrumb = BreadcrumbBar(self)
-        self.breadcrumb.projects_clicked.connect(self.focus_projects)
-        self.breadcrumb.project_clicked.connect(self.focus_project)
-        self.breadcrumb.task_clicked.connect(self.focus_task)
-
-        self.btn_command_palette = self._make_flat_button("Search", "neutral")
-        self.btn_command_palette.setToolTip("Search everything or run a command (Ctrl+K)")
-        self.btn_command_palette.clicked.connect(self.show_command_palette)
-        self.breadcrumb.add_right_widget(self.btn_command_palette)
-
-        self.btn_focus_mode = self._make_flat_button("Focus", "neutral")
-        self.btn_focus_mode.setCheckable(True)
-        self.btn_focus_mode.setToolTip("Hide the navigation column (Ctrl+B)")
-        self.btn_focus_mode.clicked.connect(self.toggle_focus_mode)
-        self.breadcrumb.add_right_widget(self.btn_focus_mode)
-
-        layout.addWidget(self.breadcrumb)
-
-        self.project_progress_widget = ProjectProgressWidget(self)
-        self.project_progress_widget.btn_edit_project.clicked.connect(self.edit_current_project)
-        self.project_progress_widget.btn_delete_project.clicked.connect(self.delete_current_project)
-        self.project_progress_widget.details_toggled.connect(self._on_project_details_toggled)
-        self.project_progress_widget.show_empty()
-
-        self.right_splitter = QSplitter(Qt.Vertical)
-        self.right_splitter.setChildrenCollapsible(False)
-        self.right_splitter.setHandleWidth(8)
-
-        project_section = QWidget()
-        project_section_layout = QVBoxLayout(project_section)
-        project_section_layout.setContentsMargins(0, 0, 0, 0)
-        project_section_layout.setSpacing(0)
-        project_section_layout.addWidget(self.project_progress_widget)
-
-        self.right_splitter.addWidget(project_section)
-
-        bottom_splitter = QSplitter(Qt.Horizontal)
-        bottom_splitter.setChildrenCollapsible(False)
-        bottom_splitter.setHandleWidth(8)
-
-        tasks_panel = QWidget()
-        tasks_layout = QVBoxLayout(tasks_panel)
-        tasks_layout.setContentsMargins(0, 0, 0, 0)
-        tasks_layout.setSpacing(6)
-
-        tasks_header_row = QHBoxLayout()
-        tasks_header_row.setSpacing(6)
-        self.tasks_header = PanelHeader("TASKS")
-        tasks_header_row.addWidget(self.tasks_header, 1)
-
-        self.btn_tasks_menu = self._make_overflow_button("Task list actions")
-        tasks_header_row.addWidget(self.btn_tasks_menu)
-
-        self.btn_new_task = self._make_flat_button("+ Add", "add")
-        self.btn_new_task.clicked.connect(self.create_task_in_current_project)
-        tasks_header_row.addWidget(self.btn_new_task)
-
-        tasks_layout.addLayout(tasks_header_row)
-
-        self.task_search_input = QLineEdit(self)
-        self.task_search_input.setPlaceholderText("Search tasks...")
-        self.task_search_input.setClearButtonEnabled(True)
-        self.task_search_input.textChanged.connect(self.on_task_search_changed)
-        tasks_layout.addWidget(self.task_search_input)
-
-        self.task_filter_bar = FilterChipBar(
-            [("all", "All"), ("active", "Active"), ("done", "Done"), ("overdue", "Overdue")],
-            self._task_filter
+        self.shell_splitter = QSplitter(Qt.Horizontal)
+        self.shell_splitter.setChildrenCollapsible(False)
+        self.shell_splitter.setHandleWidth(2)
+        self.shell_splitter.setStyleSheet(
+            f"QSplitter::handle {{ background-color: {theme.BORDER}; }}"
         )
-        self.task_filter_bar.filter_changed.connect(self.on_task_filter_changed)
-        tasks_layout.addWidget(self.task_filter_bar)
 
-        self.task_list = TaskListWidget(self)
-        self.task_list.manager = self.manager
-        self.task_list.task_selected.connect(self.on_task_selected)
-        self.task_list.task_toggled.connect(self.toggle_task_status)
-        self.task_list.task_activated.connect(self.edit_task_by_id)
-        self.task_list.task_edit_requested.connect(self.edit_task_by_id)
-        self.task_list.task_delete_requested.connect(self.delete_task_by_id)
-        self.task_list.setContextMenuPolicy(Qt.CustomContextMenu)
-        self.task_list.customContextMenuRequested.connect(self.show_task_context_menu)
-        tasks_layout.addWidget(self.task_list, 1)
+        self.sidebar = Sidebar(self)
+        self.sidebar.overview_requested.connect(self.show_overview)
+        self.sidebar.ideas_requested.connect(self.show_ideas)
+        self.sidebar.project_requested.connect(self.open_project)
+        self.sidebar.new_project_requested.connect(self.create_project)
+        self.shell_splitter.addWidget(self.sidebar)
 
-        self.task_quick_add = QuickAddBar("Add task and press Enter")
-        self.task_quick_add.submitted.connect(self.quick_add_task)
-        self.task_quick_add.set_enabled_state(False)
-        tasks_layout.addWidget(self.task_quick_add)
+        content = QWidget()
+        content_layout = QVBoxLayout(content)
+        content_layout.setContentsMargins(0, 0, 0, 0)
+        content_layout.setSpacing(0)
 
-        bottom_splitter.addWidget(tasks_panel)
+        self.top_bar = TopBar(self)
+        self.top_bar.overview_clicked.connect(self.show_overview)
+        self.top_bar.project_clicked.connect(self.close_inspector)
+        self.top_bar.task_clicked.connect(self.close_inspector)
+        self.top_bar.back_clicked.connect(self._on_back)
+        self.top_bar.search_clicked.connect(self.show_command_palette)
+        self.top_bar.focus_clicked.connect(self.toggle_focus_mode)
+        content_layout.addWidget(self.top_bar)
 
-        task_subtask_panel = QWidget()
-        task_subtask_layout = QVBoxLayout(task_subtask_panel)
-        task_subtask_layout.setContentsMargins(0, 0, 0, 0)
-        task_subtask_layout.setSpacing(6)
+        self.stats_bar = StatisticsWidget(self)
+        self.stats_bar.setObjectName("statsBar")
+        self.stats_bar.setFixedHeight(38)
+        self.stats_bar.setStyleSheet(f"""
+            QWidget#statsBar {{
+                background-color: {theme.SURFACE};
+                border-bottom: 1px solid {theme.BORDER};
+            }}
+        """)
+        content_layout.addWidget(self.stats_bar)
 
-        self.task_subtask_splitter = QSplitter(Qt.Vertical)
-        self.task_subtask_splitter.setChildrenCollapsible(False)
-        self.task_subtask_splitter.setHandleWidth(8)
+        self.stack = QStackedWidget()
+        content_layout.addWidget(self.stack, 1)
 
-        self.task_header = TaskHeaderWidget(self)
-        self.task_header.set_callbacks(
-            self.toggle_task_status,
-            self.edit_task_by_id,
-            self.delete_task_by_id
+        self.overview_view = OverviewView(self)
+        self.overview_view.project_requested.connect(self.open_project)
+        self.overview_view.new_project_requested.connect(self.create_project)
+        self.stack.addWidget(self.overview_view)
+
+        self.project_view = ProjectView(self)
+        self._connect_project_view()
+        self.stack.addWidget(self.project_view)
+
+        self.ideas_view = IdeasView(self)
+        self._connect_ideas_view()
+        self.stack.addWidget(self.ideas_view)
+
+        self.shell_splitter.addWidget(content)
+        self.shell_splitter.setStretchFactor(0, 0)
+        self.shell_splitter.setStretchFactor(1, 1)
+        self.shell_splitter.setSizes([240, 1140])
+
+        main_layout.addWidget(self.shell_splitter)
+
+    def _connect_project_view(self):
+        view = self.project_view
+        view.task_selected.connect(self.open_task)
+        view.task_toggled.connect(self.toggle_task_status)
+        view.task_activated.connect(self.open_task)
+        view.task_edit_requested.connect(self.edit_task_by_id)
+        view.task_delete_requested.connect(self.delete_task_by_id)
+        view.new_task_requested.connect(self.create_task_in_current_project)
+        view.quick_add_task_requested.connect(self.quick_add_task)
+        view.task_search_changed.connect(self.on_task_search_changed)
+        view.task_filter_changed.connect(self.on_task_filter_changed)
+        view.clear_completed_requested.connect(self.clear_completed_tasks_in_current_project)
+        view.project_edit_requested.connect(self.edit_current_project)
+        view.project_delete_requested.connect(self.delete_current_project)
+        view.inspector_close_requested.connect(self.close_inspector)
+        view.subtask_toggled.connect(self.toggle_subtask_status)
+        view.subtask_activated.connect(self.edit_subtask_by_id)
+        view.subtask_edit_requested.connect(self.edit_subtask_by_id)
+        view.subtask_delete_requested.connect(self.delete_subtask_by_id)
+        view.subtask_quick_add_requested.connect(self.quick_add_subtask)
+        view.subtask_filter_changed.connect(self.on_subtask_filter_changed)
+        view.subtask_search_changed.connect(self.on_subtask_search_changed)
+        view.task_list.customContextMenuRequested.connect(self.show_task_context_menu)
+        view.inspector.subtask_list.customContextMenuRequested.connect(
+            self.show_subtask_context_menu
         )
-        self.task_subtask_splitter.addWidget(self.task_header)
 
-        subtasks_section = QWidget()
-        subtasks_section_layout = QVBoxLayout(subtasks_section)
-        subtasks_section_layout.setContentsMargins(0, 0, 0, 0)
-        subtasks_section_layout.setSpacing(6)
-
-        subtasks_header_row = QHBoxLayout()
-        subtasks_header_row.setSpacing(6)
-        self.subtasks_header = PanelHeader("SUBTASKS")
-        subtasks_header_row.addWidget(self.subtasks_header, 1)
-
-        self.btn_subtasks_menu = self._make_overflow_button("Subtask list actions")
-        subtasks_header_row.addWidget(self.btn_subtasks_menu)
-
-        self.btn_new_subtask = self._make_flat_button("+ Add", "add")
-        self.btn_new_subtask.clicked.connect(self.create_subtask_in_current_task)
-        subtasks_header_row.addWidget(self.btn_new_subtask)
-
-        subtasks_section_layout.addLayout(subtasks_header_row)
-
-        self.subtask_search_input = QLineEdit(self)
-        self.subtask_search_input.setPlaceholderText("Search subtasks...")
-        self.subtask_search_input.setClearButtonEnabled(True)
-        self.subtask_search_input.textChanged.connect(self.on_subtask_search_changed)
-        subtasks_section_layout.addWidget(self.subtask_search_input)
-
-        self.subtask_filter_bar = FilterChipBar(
-            [("all", "All"), ("active", "Active"), ("done", "Done")],
-            self._subtask_filter
-        )
-        self.subtask_filter_bar.filter_changed.connect(self.on_subtask_filter_changed)
-        subtasks_section_layout.addWidget(self.subtask_filter_bar)
-
-        self.subtask_list = SubtaskListWidget(self)
-        self.subtask_list.manager = self.manager
-        self.subtask_list.subtask_selected.connect(self.on_subtask_selected)
-        self.subtask_list.subtask_toggled.connect(self.toggle_subtask_status)
-        self.subtask_list.subtask_activated.connect(self.edit_subtask_by_id)
-        self.subtask_list.subtask_edit_requested.connect(self.edit_subtask_by_id)
-        self.subtask_list.subtask_delete_requested.connect(self.delete_subtask_by_id)
-        self.subtask_list.setContextMenuPolicy(Qt.CustomContextMenu)
-        self.subtask_list.customContextMenuRequested.connect(self.show_subtask_context_menu)
-        subtasks_section_layout.addWidget(self.subtask_list, 1)
-
-        self.subtask_quick_add = QuickAddBar("Add subtask and press Enter")
-        self.subtask_quick_add.submitted.connect(self.quick_add_subtask)
-        self.subtask_quick_add.set_enabled_state(False)
-        subtasks_section_layout.addWidget(self.subtask_quick_add)
-
-        self.task_subtask_splitter.addWidget(subtasks_section)
-
-        self.task_subtask_splitter.setStretchFactor(0, 0)
-        self.task_subtask_splitter.setStretchFactor(1, 1)
-        self.task_subtask_splitter.setSizes([180, 420])
-
-        task_subtask_layout.addWidget(self.task_subtask_splitter, 1)
-
-        bottom_splitter.addWidget(task_subtask_panel)
-
-        bottom_splitter.setStretchFactor(0, 1)
-        bottom_splitter.setStretchFactor(1, 1)
-        bottom_splitter.setSizes([480, 480])
-
-        self.right_splitter.addWidget(bottom_splitter)
-        self.right_splitter.setStretchFactor(0, 0)
-        self.right_splitter.setStretchFactor(1, 1)
-        self.right_splitter.setSizes([150, 650])
-
-        layout.addWidget(self.right_splitter, 1)
-
-        self._build_tasks_menu()
-        self._build_subtasks_menu()
-
-        return panel
-
-    def _make_flat_button(self, text, role="neutral"):
-        btn = QPushButton(text)
-        btn.setCursor(Qt.PointingHandCursor)
-        btn.setFlat(True)
-        btn.setStyleSheet(theme.flat_button_style(role))
-        return btn
-
-    def _make_overflow_button(self, tooltip):
-        btn = QToolButton()
-        btn.setText("...")
-        btn.setToolTip(tooltip)
-        btn.setCursor(Qt.PointingHandCursor)
-        btn.setFixedSize(26, 24)
-        btn.setStyleSheet(theme.menu_button_style())
-        btn.setPopupMode(QToolButton.InstantPopup)
-        return btn
-
-    def _build_tasks_menu(self):
-        self.tasks_menu = QMenu(self.btn_tasks_menu)
-        self.btn_tasks_menu.setMenu(self.tasks_menu)
-        self.tasks_menu.aboutToShow.connect(self._refresh_tasks_menu)
-        self._refresh_tasks_menu()
-
-    def _build_subtasks_menu(self):
-        self.subtasks_menu = QMenu(self.btn_subtasks_menu)
-        self.btn_subtasks_menu.setMenu(self.subtasks_menu)
-        self.subtasks_menu.aboutToShow.connect(self._refresh_subtasks_menu)
-        self._refresh_subtasks_menu()
-
-    def _refresh_tasks_menu(self):
-        self.tasks_menu.clear()
-
-        completed_count = 0
-        if self.current_project_id:
-            tasks = self.manager.get_tasks_by_project(self.current_project_id)
-            completed_count = sum(1 for task in tasks if task.completed)
-
-        clear_action = self.tasks_menu.addAction(
-            f"Clear Completed ({completed_count})"
-        )
-        clear_action.setEnabled(completed_count > 0)
-        clear_action.triggered.connect(self.clear_completed_tasks_in_current_project)
-
-        self.tasks_menu.addSeparator()
-        new_action = self.tasks_menu.addAction("New Task...")
-        new_action.triggered.connect(self.create_task_in_current_project)
-
-    def _refresh_subtasks_menu(self):
-        self.subtasks_menu.clear()
-
-        completed_count = 0
-        if self.current_task_id:
-            subtasks = self.manager.get_subtasks_by_task(self.current_task_id)
-            completed_count = sum(1 for subtask in subtasks if subtask.completed)
-
-        clear_action = self.subtasks_menu.addAction(
-            f"Clear Completed ({completed_count})"
-        )
-        clear_action.setEnabled(completed_count > 0)
-        clear_action.triggered.connect(self.clear_completed_subtasks_in_current_task)
-
-        self.subtasks_menu.addSeparator()
-        new_action = self.subtasks_menu.addAction("New Subtask...")
-        new_action.triggered.connect(self.create_subtask_in_current_task)
-
-    def _on_project_details_toggled(self, visible):
-        self.settings.setValue("project_details_visible", visible)
+    def _connect_ideas_view(self):
+        view = self.ideas_view
+        view.idea_selected.connect(self.on_idea_selected)
+        view.idea_activated.connect(self.edit_idea_by_id)
+        view.idea_edit_requested.connect(self.edit_idea_by_id)
+        view.idea_delete_requested.connect(self.delete_idea_by_id)
+        view.idea_task_requested.connect(self.create_task_from_idea)
+        view.idea_project_requested.connect(self.create_project_from_idea)
+        view.quick_add_requested.connect(self.quick_add_idea)
+        view.search_changed.connect(self.on_idea_search_changed)
+        view.idea_list.customContextMenuRequested.connect(self.show_idea_context_menu)
 
     def setup_status_bar(self):
         self.status_bar = QStatusBar()
@@ -617,137 +369,222 @@ class MainWindow(QMainWindow):
                 border-top: 1px solid {theme.SURFACE};
             }}
         """)
-
-        self.mini_stats = StatisticsWidget(self)
-        self.status_bar.addPermanentWidget(self.mini_stats)
-
         self.status_bar.showMessage('Ready')
 
-    def _update_panel_counters(self):
-        all_projects = self.manager.get_all_projects()
-        self.projects_header.set_title_with_count("PROJECTS", len(all_projects))
-
-        all_ideas = self.manager.get_all_ideas()
-        self.ideas_header.set_title_with_count("IDEAS", len(all_ideas))
-
-        project = self.manager.get_project(self.current_project_id) if self.current_project_id else None
-        task = self.manager.get_task(self.current_task_id) if self.current_task_id else None
-
-        if self.current_project_id:
-            tasks = self.manager.get_tasks_by_project(self.current_project_id)
-            self.tasks_header.set_title_with_count("TASKS", len(tasks))
+    def _on_back(self):
+        if self._active_view == "project" and self.project_view.is_inspector_open():
+            self.close_inspector()
         else:
-            self.tasks_header.set_title_plain("TASKS")
+            self.show_overview()
 
-        if self.current_task_id:
-            subtasks = self.manager.get_subtasks_by_task(self.current_task_id)
-            self.subtasks_header.set_title_with_count("SUBTASKS", len(subtasks))
+    def show_overview(self):
+        self._active_view = "overview"
+        self.current_task_id = None
+        self.project_view.close_inspector()
+        self.stack.setCurrentWidget(self.overview_view)
+        self.sidebar.set_active("overview")
+        self.overview_view.set_data(self.manager)
+        self._update_topbar()
+
+    def show_ideas(self):
+        self._active_view = "ideas"
+        self.current_task_id = None
+        self.project_view.close_inspector()
+        self.stack.setCurrentWidget(self.ideas_view)
+        self.sidebar.set_active("ideas")
+        self._refresh_ideas()
+        self._update_topbar()
+
+    def show_current_project(self):
+        project_id = self.current_project_id
+        if not project_id or not self.manager.get_project(project_id):
+            projects = self.manager.get_all_projects()
+            project_id = projects[0].id if projects else None
+
+        if project_id:
+            self.open_project(project_id)
         else:
-            self.subtasks_header.set_title_plain("SUBTASKS")
+            self.show_overview()
 
-        self.breadcrumb.set_path(
-            project.name if project else None,
-            task.title if task else None
-        )
+    def open_project(self, project_id: str):
+        project = self.manager.get_project(project_id)
+        if not project:
+            self.show_overview()
+            return
 
-        self.task_quick_add.set_enabled_state(project is not None)
-        self.subtask_quick_add.set_enabled_state(task is not None)
-        self.btn_new_task.setEnabled(project is not None)
-        self.btn_new_subtask.setEnabled(task is not None)
+        self._active_view = "project"
+        self.current_project_id = project_id
+        self.current_task_id = None
+        self.project_view.close_inspector()
+        self.stack.setCurrentWidget(self.project_view)
+        self.sidebar.set_active("project", project_id)
+        self._load_project_view(project_id)
+        self._update_topbar()
 
-        self._update_task_filter_counts()
-        self._update_subtask_filter_counts()
+    def open_task(self, task_id: str):
+        task = self.manager.get_task(task_id)
+        if not task:
+            return
 
-        if hasattr(self, 'tasks_menu'):
-            self._refresh_tasks_menu()
-        if hasattr(self, 'subtasks_menu'):
-            self._refresh_subtasks_menu()
+        project = self.manager.get_project(task.project_id)
+        if not project:
+            return
 
-    def _update_task_filter_counts(self):
-        counts = {"all": 0, "active": 0, "done": 0, "overdue": 0}
-        if self.current_project_id:
-            tasks = self.manager.get_tasks_by_project(self.current_project_id)
-            today = datetime.now().date()
-            counts["all"] = len(tasks)
-            for task in tasks:
+        self._active_view = "project"
+        self.current_project_id = project.id
+        self.current_task_id = task.id
+        self.stack.setCurrentWidget(self.project_view)
+        self.sidebar.set_active("project", project.id)
+        self._load_project_view(project.id)
+        self.project_view.inspector.enable_actions(True)
+        self._update_topbar()
+
+    def close_inspector(self):
+        self.current_task_id = None
+        self.project_view.close_inspector()
+        self._update_topbar()
+
+    def _update_topbar(self):
+        if self._active_view == "overview":
+            self.top_bar.set_path("overview")
+            return
+
+        if self._active_view == "ideas":
+            self.top_bar.set_path("ideas")
+            return
+
+        project = self.manager.get_project(self.current_project_id)
+        if not project:
+            self.top_bar.set_path("overview")
+            return
+
+        task = None
+        if self.project_view.is_inspector_open() and self.current_task_id:
+            task = self.manager.get_task(self.current_task_id)
+
+        if task:
+            self.top_bar.set_path("task", project.name, task.title)
+        else:
+            self.top_bar.set_path("project", project.name)
+
+    def _apply_focus_mode(self, enabled: bool):
+        self._focus_mode = enabled
+        self.sidebar.setVisible(not enabled)
+        self.top_bar.set_focus_mode(enabled)
+
+    def toggle_focus_mode(self):
+        self._apply_focus_mode(not self._focus_mode)
+        self.settings.setValue("focus_mode", self._focus_mode)
+
+    def _project_counts(self):
+        active_counts = {}
+        overdue_counts = {}
+        today = datetime.now().date()
+
+        for project in self.manager.get_all_projects():
+            active = 0
+            overdue = 0
+            for task in self.manager.get_tasks_by_project(project.id):
                 if task.completed:
-                    counts["done"] += 1
-                else:
-                    counts["active"] += 1
-                    if task.due_date:
-                        try:
-                            if datetime.fromisoformat(task.due_date).date() < today:
-                                counts["overdue"] += 1
-                        except ValueError:
-                            pass
-        self.task_filter_bar.set_counts(counts)
+                    continue
+                active += 1
+                if task.due_date:
+                    try:
+                        if datetime.fromisoformat(task.due_date).date() < today:
+                            overdue += 1
+                    except ValueError:
+                        pass
+            active_counts[project.id] = active
+            overdue_counts[project.id] = overdue
 
-    def _update_subtask_filter_counts(self):
-        counts = {"all": 0, "active": 0, "done": 0}
-        if self.current_task_id:
-            subtasks = self.manager.get_subtasks_by_task(self.current_task_id)
-            counts["all"] = len(subtasks)
-            counts["done"] = sum(1 for subtask in subtasks if subtask.completed)
-            counts["active"] = counts["all"] - counts["done"]
-        self.subtask_filter_bar.set_counts(counts)
+        return active_counts, overdue_counts
 
-    def _update_clear_completed_button(self):
-        if hasattr(self, 'tasks_menu'):
-            self._refresh_tasks_menu()
+    def _reload_all(self):
+        self._refresh_sidebar()
+        self.overview_view.set_data(self.manager)
+        self._refresh_ideas()
 
-    def _update_clear_completed_subtasks_button(self):
-        if hasattr(self, 'subtasks_menu'):
-            self._refresh_subtasks_menu()
+        if self._active_view == "project":
+            if self.current_project_id and self.manager.get_project(self.current_project_id):
+                self._load_project_view(self.current_project_id)
+            else:
+                self._active_view = "overview"
+                self.stack.setCurrentWidget(self.overview_view)
 
-    def _get_filtered_projects(self):
+        self.update_statistics()
+        self._update_topbar()
+
+    def _refresh_sidebar(self):
         projects = self.manager.get_all_projects()
-        if not self._project_search_text:
-            return projects
+        active_counts, overdue_counts = self._project_counts()
+        idea_count = len(self.manager.get_all_ideas())
 
-        search = self._project_search_text.lower()
-        filtered = []
-        for project in projects:
-            name = (project.name or "").lower()
-            description = (project.description or "").lower()
-            if search in name or search in description:
-                filtered.append(project)
-        return filtered
+        self.sidebar.set_counts(len(projects), idea_count)
+        current_id = self.current_project_id if self._active_view == "project" else None
+        self.sidebar.set_projects(projects, active_counts, overdue_counts, current_id)
+        self.sidebar.set_active(self._active_view, current_id)
 
-    def _get_filtered_tasks(self, project_id):
-        tasks = self.manager.get_tasks_by_project(project_id)
+    def _refresh_ideas(self):
+        ideas = self.manager.get_all_ideas()
+        search = self._idea_search_text.lower()
+        filtered = [
+            idea for idea in ideas
+            if not search or search in (idea.text or "").lower()
+        ]
+
+        valid_ids = {idea.id for idea in filtered}
+        if self.current_idea_id not in valid_ids:
+            self.current_idea_id = None
+
+        self.ideas_view.set_ideas(filtered, len(ideas), self.current_idea_id)
+
+    def _filtered_tasks(self, tasks):
         search = self._task_search_text.lower()
+        today = datetime.now().date()
 
-        filtered = []
+        result = []
         for task in tasks:
-            if not self._task_matches_filter(task):
+            if self._task_filter == "active" and task.completed:
                 continue
+            if self._task_filter == "done" and not task.completed:
+                continue
+            if self._task_filter == "overdue":
+                if task.completed or not task.due_date:
+                    continue
+                try:
+                    if datetime.fromisoformat(task.due_date).date() >= today:
+                        continue
+                except ValueError:
+                    continue
+
             if search:
                 title = (task.title or "").lower()
                 description = (task.description or "").lower()
                 if search not in title and search not in description:
                     continue
-            filtered.append(task)
-        return filtered
 
-    def _task_matches_filter(self, task) -> bool:
-        if self._task_filter == "active":
-            return not task.completed
-        if self._task_filter == "done":
-            return task.completed
-        if self._task_filter == "overdue":
-            if task.completed or not task.due_date:
-                return False
-            try:
-                return datetime.fromisoformat(task.due_date).date() < datetime.now().date()
-            except ValueError:
-                return False
-        return True
+            result.append(task)
+        return result
 
-    def _get_filtered_subtasks(self, task_id):
-        subtasks = self.manager.get_subtasks_by_task(task_id)
+    def _task_counts(self, tasks):
+        counts = {"all": len(tasks), "active": 0, "done": 0, "overdue": 0}
+        today = datetime.now().date()
+        for task in tasks:
+            if task.completed:
+                counts["done"] += 1
+                continue
+            counts["active"] += 1
+            if task.due_date:
+                try:
+                    if datetime.fromisoformat(task.due_date).date() < today:
+                        counts["overdue"] += 1
+                except ValueError:
+                    pass
+        return counts
+
+    def _filtered_subtasks(self, subtasks):
         search = self._subtask_search_text.lower()
-
-        filtered = []
+        result = []
         for subtask in subtasks:
             if self._subtask_filter == "active" and subtask.completed:
                 continue
@@ -755,213 +592,79 @@ class MainWindow(QMainWindow):
                 continue
             if search and search not in (subtask.title or "").lower():
                 continue
-            filtered.append(subtask)
-        return filtered
+            result.append(subtask)
+        return result
 
-    def _get_filtered_ideas(self):
-        ideas = self.manager.get_all_ideas()
-        if not self._idea_search_text:
-            return ideas
+    def _subtask_counts(self, subtasks):
+        total = len(subtasks)
+        done = sum(1 for subtask in subtasks if subtask.completed)
+        return {"all": total, "active": total - done, "done": done}
 
-        search = self._idea_search_text.lower()
-        filtered = []
-        for idea in ideas:
-            text = (idea.text or "").lower()
-            if search in text:
-                filtered.append(idea)
-        return filtered
-
-    def on_project_search_changed(self, text):
-        self._project_search_text = text.strip()
-        self._reload_projects_only()
-
-    def on_task_search_changed(self, text):
-        self._task_search_text = text.strip()
-        self._reload_tasks_only()
-
-    def on_task_filter_changed(self, key):
-        self._task_filter = key
-        self._reload_tasks_only()
-
-    def on_subtask_search_changed(self, text):
-        self._subtask_search_text = text.strip()
-        self._reload_subtasks_only()
-
-    def on_subtask_filter_changed(self, key):
-        self._subtask_filter = key
-        self._reload_subtasks_only()
-
-    def on_idea_search_changed(self, text):
-        self._idea_search_text = text.strip()
-        self._reload_ideas_only()
-
-    def _reload_projects_only(self):
-        if self._updating:
+    def _load_project_view(self, project_id: str):
+        project = self.manager.get_project(project_id)
+        if not project:
+            self.show_overview()
             return
 
-        self._updating = True
+        tasks = self.manager.get_tasks_by_project(project_id)
+        filtered = self._filtered_tasks(tasks)
+        counts = self._task_counts(tasks)
+        completed_count = counts["done"]
 
-        projects = self._get_filtered_projects()
-        self.project_list.load_projects(projects, self.manager)
-
-        if self.current_project_id:
-            self.project_list.set_current_id(self.current_project_id)
-        elif projects:
-            self.current_project_id = projects[0].id
-            self.project_list.set_current_id(self.current_project_id)
-
-        self._updating = False
-
-    def _reload_tasks_only(self):
-        if self._updating:
-            return
-
-        if not self.current_project_id:
-            return
-
-        self._updating = True
-
-        tasks = self._get_filtered_tasks(self.current_project_id)
-        self.task_list.load_tasks(tasks)
+        self.project_view.set_project(project, self.manager)
+        self.project_view.set_search_text(self._task_search_text)
+        self.project_view.set_tasks(filtered, len(tasks), self._task_filter, counts)
+        self.project_view.set_clear_completed(completed_count)
 
         if self.current_task_id:
-            self.task_list.set_current_id(self.current_task_id)
-        elif tasks:
-            self.current_task_id = tasks[0].id
-            self.task_list.set_current_id(self.current_task_id)
-
-        self._updating = False
-
-    def _reload_subtasks_only(self):
-        if self._updating:
-            return
-
-        if not self.current_task_id:
-            return
-
-        self._updating = True
-
-        subtasks = self._get_filtered_subtasks(self.current_task_id)
-        self.subtask_list.load_subtasks(subtasks)
-
-        self._update_clear_completed_subtasks_button()
-
-        self._updating = False
-
-    def _reload_ideas_only(self):
-        if self._updating:
-            return
-
-        self._updating = True
-
-        self._reload_ideas()
-
-        self._updating = False
-
-    def _reload_ideas(self):
-        ideas = self._get_filtered_ideas()
-        self.idea_list.load_ideas(ideas)
-
-        valid_ids = {idea.id for idea in ideas}
-        if self.current_idea_id not in valid_ids:
-            self.current_idea_id = None
-
-        self.idea_list.set_current_id(self.current_idea_id)
-        self.ideas_header.set_title_with_count("IDEAS", len(self.manager.get_all_ideas()))
-
-    def _reload_preserving_selection(self, project_id=None, task_id=None):
-        if self._updating:
-            return
-
-        self._updating = True
-
-        if project_id is None:
-            project_id = self.current_project_id
-        if task_id is None:
-            task_id = self.current_task_id
-
-        projects = self._get_filtered_projects()
-        self.project_list.load_projects(projects, self.manager)
-
-        project_exists = project_id and self.manager.get_project(project_id)
-        if not project_exists and projects:
-            project_id = projects[0].id
-        elif not projects:
-            project_id = None
-
-        self.current_project_id = project_id
-        self.current_task_id = task_id
-
-        if project_id:
-            self.project_progress_widget.update_progress(
-                self.manager.get_project(project_id), self.manager
-            )
-
-            self.project_list.set_current_id(project_id)
-
-            tasks = self._get_filtered_tasks(project_id)
-            self.task_list.load_tasks(tasks)
-
-            task_exists = task_id and self.manager.get_task(task_id) and \
-                          self.manager.get_task(task_id).project_id == project_id
-
-            if not task_exists and tasks:
-                task_id = tasks[0].id
-            elif not tasks:
-                task_id = None
-
-            self.current_task_id = task_id
-
-            if task_id:
-                self.task_list.set_current_id(task_id)
-                task = self.manager.get_task(task_id)
-                self.task_header.update_task(task, self.manager)
-
-                subtasks = self._get_filtered_subtasks(task_id)
-                self.subtask_list.load_subtasks(subtasks)
+            task = self.manager.get_task(self.current_task_id)
+            if task and task.project_id == project_id:
+                self._load_inspector(task.id)
             else:
-                self.task_list.set_current_id(None)
-                self.task_header.update_task(None, self.manager)
-                self.subtask_list.load_subtasks([])
+                self.current_task_id = None
+                self.project_view.close_inspector()
         else:
-            self.project_progress_widget.show_empty()
-            self.project_list.set_current_id(None)
-            self.task_list.load_tasks([])
-            self.task_header.update_task(None, self.manager)
-            self.subtask_list.load_subtasks([])
+            self.project_view.close_inspector()
 
-        self._update_clear_completed_button()
-        self._update_clear_completed_subtasks_button()
-        self._reload_ideas()
-        self._update_panel_counters()
-        self.update_statistics()
-
-        self._updating = False
-
-    def on_project_selected(self, project_id: str):
-        if self._updating:
-            return
-        self.current_project_id = project_id
-        self.current_task_id = None
-        self._reload_preserving_selection(project_id=project_id, task_id=None)
-
-    def on_task_selected(self, task_id: str):
-        if self._updating:
-            return
-        self.current_task_id = task_id
+    def _load_inspector(self, task_id: str):
         task = self.manager.get_task(task_id)
         if not task:
-            self._update_panel_counters()
+            self.close_inspector()
             return
 
-        self.task_header.update_task(task, self.manager)
-        subtasks = self._get_filtered_subtasks(task_id)
-        self.subtask_list.load_subtasks(subtasks)
-        self._update_clear_completed_subtasks_button()
-        self._update_panel_counters()
+        all_subtasks = self.manager.get_subtasks_by_task(task_id)
+        filtered = self._filtered_subtasks(all_subtasks)
+        counts = self._subtask_counts(all_subtasks)
 
-    def on_subtask_selected(self, subtask_id: str):
-        pass
+        self.project_view.inspector.set_search_text(self._subtask_search_text)
+        self.project_view.open_inspector(
+            task, self.manager, filtered, self._subtask_filter, counts
+        )
+        self._update_topbar()
+
+    def on_task_search_changed(self, text: str):
+        self._task_search_text = text.strip()
+        if self._active_view == "project" and self.current_project_id:
+            self._load_project_view(self.current_project_id)
+
+    def on_task_filter_changed(self, key: str):
+        self._task_filter = key
+        if self._active_view == "project" and self.current_project_id:
+            self._load_project_view(self.current_project_id)
+
+    def on_subtask_filter_changed(self, key: str):
+        self._subtask_filter = key
+        if self.current_task_id:
+            self._load_inspector(self.current_task_id)
+
+    def on_subtask_search_changed(self, text: str):
+        self._subtask_search_text = text.strip()
+        if self.current_task_id:
+            self._load_inspector(self.current_task_id)
+
+    def on_idea_search_changed(self, text: str):
+        self._idea_search_text = text.strip()
+        self._refresh_ideas()
 
     def on_idea_selected(self, idea_id: str):
         self.current_idea_id = idea_id
@@ -969,28 +672,18 @@ class MainWindow(QMainWindow):
     def _reset_task_view(self):
         self._task_filter = "all"
         self._task_search_text = ""
-        self.task_filter_bar.blockSignals(True)
-        self.task_filter_bar.set_current("all")
-        self.task_filter_bar.blockSignals(False)
-        self.task_search_input.blockSignals(True)
-        self.task_search_input.clear()
-        self.task_search_input.blockSignals(False)
+        self.project_view.set_filter_key("all")
+        self.project_view.set_search_text("")
 
     def _reset_subtask_view(self):
         self._subtask_filter = "all"
         self._subtask_search_text = ""
-        self.subtask_filter_bar.blockSignals(True)
-        self.subtask_filter_bar.set_current("all")
-        self.subtask_filter_bar.blockSignals(False)
-        self.subtask_search_input.blockSignals(True)
-        self.subtask_search_input.clear()
-        self.subtask_search_input.blockSignals(False)
+        self.project_view.inspector.filter_bar.set_current("all")
+        self.project_view.inspector.set_search_text("")
 
     def _reset_idea_search(self):
         self._idea_search_text = ""
-        self.idea_search_input.blockSignals(True)
-        self.idea_search_input.clear()
-        self.idea_search_input.blockSignals(False)
+        self.ideas_view.set_search_text("")
 
     def quick_add_task(self, title: str):
         if not self.current_project_id:
@@ -998,21 +691,17 @@ class MainWindow(QMainWindow):
             return
 
         self._reset_task_view()
-        task = self.manager.create_task(
+        self.manager.create_task(
             title=title[:100],
             project_id=self.current_project_id,
             priority=3
         )
-        self._reload_preserving_selection(
-            project_id=self.current_project_id,
-            task_id=task.id
-        )
-        self.task_quick_add.focus_input()
+        self._reload_all()
+        self.project_view.focus_quick_add()
         self.status_bar.showMessage('Task added', 2000)
 
     def quick_add_subtask(self, title: str):
         if not self.current_task_id:
-            self.status_bar.showMessage('Select a task first', 2000)
             return
 
         task = self.manager.get_task(self.current_task_id)
@@ -1026,29 +715,387 @@ class MainWindow(QMainWindow):
             project_id=task.project_id,
             priority=3
         )
-        self._reload_preserving_selection(
-            project_id=self.current_project_id,
-            task_id=self.current_task_id
-        )
-        self.subtask_quick_add.focus_input()
+        self._reload_all()
+        self.project_view.inspector.focus_quick_add()
         self.status_bar.showMessage('Subtask added', 2000)
 
     def quick_add_idea(self, text: str):
         self._reset_idea_search()
         idea = self.manager.create_idea(text=text[:500])
         self.current_idea_id = idea.id
-        self._reload_ideas()
-        self._update_panel_counters()
-        self.update_statistics()
-        self.idea_quick_add.focus_input()
+        self._reload_all()
+        self.ideas_view.focus_quick_add()
         self.status_bar.showMessage('Idea added', 2000)
+
+    def create_project(self):
+        dialog = ProjectDialog(self, manager=self.manager)
+        if dialog.exec_() != QDialog.Accepted:
+            return
+
+        data = dialog.get_project_data()
+        if not data['name']:
+            QMessageBox.warning(self, 'Error', 'Project name is required')
+            return
+
+        project = self.manager.create_project(**data)
+        self._reload_all()
+        self.open_project(project.id)
+
+    def edit_current_project(self):
+        if not self.current_project_id:
+            self.status_bar.showMessage('No project selected', 2000)
+            return
+
+        project = self.manager.get_project(self.current_project_id)
+        if not project:
+            return
+
+        dialog = ProjectDialog(self, project=project, manager=self.manager)
+        if dialog.exec_() != QDialog.Accepted:
+            return
+
+        data = dialog.get_project_data()
+        if not data['name']:
+            QMessageBox.warning(self, 'Error', 'Project name is required')
+            return
+
+        self.manager.update_project(project.id, **data)
+        self._reload_all()
+        if self._active_view == "project":
+            self._load_project_view(project.id)
+
+    def delete_current_project(self):
+        if not self.current_project_id:
+            self.status_bar.showMessage('No project selected', 2000)
+            return
+
+        project = self.manager.get_project(self.current_project_id)
+        if not project:
+            return
+
+        tasks = self.manager.get_tasks_by_project(project.id)
+        subtask_count = 0
+        for task in tasks:
+            subtask_count += len(self.manager.get_subtasks_by_task(task.id))
+
+        preview_lines = []
+        for task in tasks[:5]:
+            preview_lines.append(f"- {self._shorten(task.title, 60)}")
+        if len(tasks) > 5:
+            preview_lines.append(f"- and {len(tasks) - 5} more")
+
+        details_parts = []
+        if tasks:
+            details_parts.append(
+                f"{len(tasks)} tasks and {subtask_count} subtasks will be deleted."
+            )
+            details_parts.extend(preview_lines)
+        else:
+            details_parts.append("This project has no tasks.")
+
+        require_name = project.name if tasks else None
+        if not confirm_destructive(
+                self,
+                title="Delete Project",
+                message=(
+                    f'Delete "{project.name}"? The project and all of its contents '
+                    f'will be removed. You can undo immediately after.'
+                ),
+                details="\n".join(details_parts),
+                require_text=require_name,
+                confirm_label="Delete Project"
+        ):
+            return
+
+        snapshot = self._project_snapshot(project.id)
+        self.manager.delete_project(project.id)
+        self.current_project_id = None
+        self.current_task_id = None
+        self._reload_all()
+        self.show_overview()
+        self._set_undo(snapshot, f'Project deleted: {self._shorten(project.name)}')
+
+    def create_task_in_current_project(self):
+        if not self.current_project_id:
+            QMessageBox.warning(self, 'Error', 'Please select a project first')
+            return
+
+        dialog = TaskDialog(self, manager=self.manager, project_id=self.current_project_id)
+        if dialog.exec_() != QDialog.Accepted:
+            return
+
+        data = dialog.get_task_data()
+        if not data['title']:
+            QMessageBox.warning(self, 'Error', 'Task title is required')
+            return
+
+        task = self.manager.create_task(**data)
+        self._reload_all()
+        self.open_task(task.id)
+
+    def edit_current_task(self):
+        if not self.current_task_id:
+            self.status_bar.showMessage('No task selected', 2000)
+            return
+        self.edit_task_by_id(self.current_task_id)
+
+    def delete_current_task(self):
+        if not self.current_task_id:
+            self.status_bar.showMessage('No task selected', 2000)
+            return
+        self.delete_task_by_id(self.current_task_id)
+
+    def edit_task_by_id(self, task_id: str):
+        task = self.manager.get_task(task_id)
+        if not task:
+            return
+
+        dialog = TaskDialog(self, task=task, manager=self.manager)
+        if dialog.exec_() != QDialog.Accepted:
+            return
+
+        data = dialog.get_task_data()
+        if not data['title']:
+            QMessageBox.warning(self, 'Error', 'Task title is required')
+            return
+
+        self.manager.update_task(task.id, **data)
+        self._reload_all()
+
+    def toggle_task_status(self, task_id: str):
+        task = self.manager.get_task(task_id)
+        if not task:
+            return
+
+        task.toggle_complete()
+        self.manager.update_task(task_id, completed=task.completed)
+        self._reload_all()
+
+    def delete_task_by_id(self, task_id: str):
+        task = self.manager.get_task(task_id)
+        if not task:
+            return
+
+        subtasks = self.manager.get_subtasks_by_task(task_id)
+        details = None
+        if subtasks:
+            details = f"{len(subtasks)} subtasks will also be deleted."
+
+        if not confirm_destructive(
+                self,
+                title="Delete Task",
+                message=(
+                    f'Delete task "{self._shorten(task.title, 80)}"? '
+                    f'You can undo immediately after.'
+                ),
+                details=details,
+                confirm_label="Delete Task"
+        ):
+            return
+
+        snapshot = self._task_snapshot(task_id)
+        self.manager.delete_task(task_id)
+        if self.current_task_id == task_id:
+            self.current_task_id = None
+            self.project_view.close_inspector()
+        self._reload_all()
+        self._set_undo(snapshot, f'Task deleted: {self._shorten(task.title)}')
+
+    def clear_completed_tasks_in_current_project(self):
+        if not self.current_project_id:
+            return
+
+        tasks = self.manager.get_tasks_by_project(self.current_project_id)
+        completed_tasks = [task for task in tasks if task.completed]
+
+        if not completed_tasks:
+            self.status_bar.showMessage('No completed tasks to clear', 2000)
+            return
+
+        if not confirm_destructive(
+                self,
+                title="Clear Completed Tasks",
+                message=f"Clear {len(completed_tasks)} completed tasks?",
+                details="The tasks and their subtasks will be removed. You can undo after.",
+                confirm_label="Clear Completed"
+        ):
+            return
+
+        snapshot = self._tasks_snapshot([task.id for task in completed_tasks])
+        for task in completed_tasks:
+            self.manager.delete_task(task.id)
+
+        if self.current_task_id and not self.manager.get_task(self.current_task_id):
+            self.current_task_id = None
+            self.project_view.close_inspector()
+
+        self._reload_all()
+        self._set_undo(snapshot, f'{len(completed_tasks)} completed tasks cleared')
+
+    def create_subtask_in_current_task(self):
+        if not self.current_task_id:
+            QMessageBox.warning(self, 'Error', 'Please select a task first')
+            return
+
+        task = self.manager.get_task(self.current_task_id)
+        if not task:
+            return
+
+        dialog = SubTaskDialog(
+            self, manager=self.manager, task_id=task.id, project_id=task.project_id
+        )
+        if dialog.exec_() != QDialog.Accepted:
+            return
+
+        data = dialog.get_subtask_data()
+        if not data['title']:
+            QMessageBox.warning(self, 'Error', 'Subtask title is required')
+            return
+
+        self.manager.create_subtask(**data)
+        self._reload_all()
+
+    def toggle_subtask_status(self, subtask_id: str):
+        subtask = self.manager.get_subtask(subtask_id)
+        if not subtask:
+            return
+
+        subtask.toggle_complete()
+        self.manager.update_subtask(subtask_id, completed=subtask.completed)
+        self._reload_all()
+
+    def edit_subtask_by_id(self, subtask_id: str):
+        subtask = self.manager.get_subtask(subtask_id)
+        if not subtask:
+            return
+
+        dialog = SubTaskDialog(self, subtask=subtask, manager=self.manager)
+        if dialog.exec_() != QDialog.Accepted:
+            return
+
+        data = dialog.get_subtask_data()
+        if not data['title']:
+            QMessageBox.warning(self, 'Error', 'Subtask title is required')
+            return
+
+        self.manager.update_subtask(subtask_id, **data)
+        self._reload_all()
+
+    def delete_subtask_by_id(self, subtask_id: str):
+        subtask = self.manager.get_subtask(subtask_id)
+        if not subtask:
+            return
+
+        if not confirm_destructive(
+                self,
+                title="Delete Subtask",
+                message=f'Delete subtask "{self._shorten(subtask.title, 80)}"?',
+                details="You can undo immediately after.",
+                confirm_label="Delete Subtask"
+        ):
+            return
+
+        snapshot = self._subtask_snapshot(subtask_id)
+        self.manager.delete_subtask(subtask_id)
+        self._reload_all()
+        self._set_undo(snapshot, f'Subtask deleted: {self._shorten(subtask.title)}')
+
+    def clear_completed_subtasks_in_current_task(self):
+        if not self.current_task_id:
+            return
+
+        subtasks = self.manager.get_subtasks_by_task(self.current_task_id)
+        completed_subtasks = [subtask for subtask in subtasks if subtask.completed]
+        if not completed_subtasks:
+            self.status_bar.showMessage('No completed subtasks to clear', 2000)
+            return
+
+        if not confirm_destructive(
+                self,
+                title="Clear Completed Subtasks",
+                message=f"Clear {len(completed_subtasks)} completed subtasks?",
+                details="You can undo after.",
+                confirm_label="Clear Completed"
+        ):
+            return
+
+        snapshot = self._subtasks_snapshot([subtask.id for subtask in completed_subtasks])
+        for subtask in completed_subtasks:
+            self.manager.delete_subtask(subtask.id)
+
+        self._reload_all()
+        self._set_undo(snapshot, f'{len(completed_subtasks)} completed subtasks cleared')
+
+    def create_idea(self):
+        dialog = IdeaDialog(self)
+        if dialog.exec_() != QDialog.Accepted:
+            return
+
+        data = dialog.get_idea_data()
+        if not data['text']:
+            QMessageBox.warning(self, 'Error', 'Idea text is required')
+            return
+
+        idea = self.manager.create_idea(**data)
+        self.current_idea_id = idea.id
+        self._reload_all()
+        self.show_ideas()
+
+    def edit_current_idea(self):
+        if not self.current_idea_id:
+            self.status_bar.showMessage('No idea selected', 2000)
+            return
+        self.edit_idea_by_id(self.current_idea_id)
+
+    def delete_current_idea(self):
+        if not self.current_idea_id:
+            self.status_bar.showMessage('No idea selected', 2000)
+            return
+        self.delete_idea_by_id(self.current_idea_id)
+
+    def edit_idea_by_id(self, idea_id: str):
+        idea = self.manager.get_idea(idea_id)
+        if not idea:
+            return
+
+        self.current_idea_id = idea_id
+        dialog = IdeaDialog(self, idea=idea)
+        if dialog.exec_() != QDialog.Accepted:
+            return
+
+        data = dialog.get_idea_data()
+        if not data['text']:
+            QMessageBox.warning(self, 'Error', 'Idea text is required')
+            return
+
+        self.manager.update_idea(idea.id, **data)
+        self._reload_all()
+
+    def delete_idea_by_id(self, idea_id: str):
+        idea = self.manager.get_idea(idea_id)
+        if not idea:
+            return
+
+        if not confirm_destructive(
+                self,
+                title="Delete Idea",
+                message=f'Delete idea "{self._shorten(idea.text, 80)}"?',
+                details="You can undo immediately after.",
+                confirm_label="Delete Idea"
+        ):
+            return
+
+        snapshot = self._idea_snapshot(idea_id)
+        self.manager.delete_idea(idea_id)
+        if self.current_idea_id == idea_id:
+            self.current_idea_id = None
+        self._reload_all()
+        self._set_undo(snapshot, f'Idea deleted: {self._shorten(idea.text)}')
 
     def _choose_project_id(self, title: str):
         projects = self.manager.get_all_projects()
         if not projects:
-            QMessageBox.information(
-                self, title, 'Create a project first.'
-            )
+            QMessageBox.information(self, title, 'Create a project first.')
             return None
 
         labels = [project.name for project in projects]
@@ -1092,8 +1139,8 @@ class MainWindow(QMainWindow):
             return
 
         task = self.manager.create_task(**data)
-        self._reset_task_view()
-        self._reload_preserving_selection(project_id=project_id, task_id=task.id)
+        self._reload_all()
+        self.open_task(task.id)
         self.status_bar.showMessage('Task created from idea', 3000)
 
     def create_project_from_idea(self, idea_id: str):
@@ -1116,226 +1163,12 @@ class MainWindow(QMainWindow):
             return
 
         project = self.manager.create_project(**data)
-        self._reload_preserving_selection(project_id=project.id, task_id=None)
+        self._reload_all()
+        self.open_project(project.id)
         self.status_bar.showMessage('Project created from idea', 3000)
 
-    def create_idea(self):
-        dialog = IdeaDialog(self)
-        if dialog.exec_() == QDialog.Accepted:
-            data = dialog.get_idea_data()
-            if not data['text']:
-                QMessageBox.warning(self, 'Error', 'Idea text is required')
-                return
-
-            idea = self.manager.create_idea(**data)
-            self.current_idea_id = idea.id
-            self._reload_ideas()
-            self._update_panel_counters()
-            self.update_statistics()
-            self.status_bar.showMessage('Idea added', 2000)
-
-    def edit_current_idea(self):
-        if not self.current_idea_id:
-            self.status_bar.showMessage('No idea selected', 2000)
-            return
-        self.edit_idea_by_id(self.current_idea_id)
-
-    def delete_current_idea(self):
-        if not self.current_idea_id:
-            self.status_bar.showMessage('No idea selected', 2000)
-            return
-        self.delete_idea_by_id(self.current_idea_id)
-
-    def edit_idea_by_id(self, idea_id: str):
-        idea = self.manager.get_idea(idea_id)
-        if not idea:
-            return
-
-        self.current_idea_id = idea_id
-
-        dialog = IdeaDialog(self, idea=idea)
-        if dialog.exec_() == QDialog.Accepted:
-            data = dialog.get_idea_data()
-            if not data['text']:
-                QMessageBox.warning(self, 'Error', 'Idea text is required')
-                return
-
-            self.manager.update_idea(idea.id, **data)
-            self.current_idea_id = idea.id
-            self._reload_ideas()
-            self._update_panel_counters()
-            self.update_statistics()
-            self.status_bar.showMessage('Idea updated', 2000)
-
-    def delete_idea_by_id(self, idea_id: str):
-        idea = self.manager.get_idea(idea_id)
-        if not idea:
-            return
-
-        snapshot = self._idea_snapshot(idea_id)
-        self.manager.delete_idea(idea.id)
-        if self.current_idea_id == idea.id:
-            self.current_idea_id = None
-        self._reload_ideas()
-        self._update_panel_counters()
-        self.update_statistics()
-        self._set_undo(snapshot, f'Idea deleted: {self._shorten(idea.text)}')
-
-    def show_idea_context_menu(self, position):
-        item = self.idea_list.itemAt(position)
-        menu = QMenu()
-
-        if item:
-            idea_id = item.data(Qt.UserRole)
-            if idea_id:
-                edit_action = QAction("Edit Idea", self)
-                edit_action.triggered.connect(lambda: self.edit_idea_by_id(idea_id))
-                menu.addAction(edit_action)
-
-                task_action = QAction("Create Task from Idea...", self)
-                task_action.triggered.connect(lambda: self.create_task_from_idea(idea_id))
-                menu.addAction(task_action)
-
-                project_action = QAction("Create Project from Idea...", self)
-                project_action.triggered.connect(lambda: self.create_project_from_idea(idea_id))
-                menu.addAction(project_action)
-
-                menu.addSeparator()
-
-                delete_action = QAction("Delete Idea", self)
-                delete_action.triggered.connect(lambda: self.delete_idea_by_id(idea_id))
-                menu.addAction(delete_action)
-
-                menu.addSeparator()
-
-        new_action = QAction("New Idea", self)
-        new_action.triggered.connect(self.create_idea)
-        menu.addAction(new_action)
-
-        menu.exec_(self.idea_list.viewport().mapToGlobal(position))
-
-    def create_project(self):
-        dialog = ProjectDialog(self, manager=self.manager)
-        if dialog.exec_() == QDialog.Accepted:
-            data = dialog.get_project_data()
-            if not data['name']:
-                QMessageBox.warning(self, 'Error', 'Project name is required')
-                return
-
-            project = self.manager.create_project(**data)
-            self._reload_preserving_selection(project_id=project.id, task_id=None)
-
-    def edit_current_project(self):
-        if not self.current_project_id:
-            self.status_bar.showMessage('No project selected', 2000)
-            return
-
-        project = self.manager.get_project(self.current_project_id)
-        if not project:
-            return
-
-        dialog = ProjectDialog(self, project=project, manager=self.manager)
-        if dialog.exec_() == QDialog.Accepted:
-            data = dialog.get_project_data()
-            if not data['name']:
-                QMessageBox.warning(self, 'Error', 'Project name is required')
-                return
-
-            self.manager.update_project(project.id, **data)
-            self._reload_preserving_selection(project_id=project.id)
-
-    def delete_current_project(self):
-        if not self.current_project_id:
-            self.status_bar.showMessage('No project selected', 2000)
-            return
-
-        project = self.manager.get_project(self.current_project_id)
-        if not project:
-            return
-
-        snapshot = self._project_snapshot(project.id)
-        self.manager.delete_project(project.id)
-        self.current_project_id = None
-        self.current_task_id = None
-        self._reload_preserving_selection(project_id=None, task_id=None)
-        self._set_undo(snapshot, f'Project deleted: {self._shorten(project.name)}')
-
-    def show_project_context_menu(self, position):
-        item = self.project_list.itemAt(position)
-        menu = QMenu()
-
-        if item:
-            project_id = item.data(Qt.UserRole)
-            if project_id:
-                edit_action = QAction("Edit Project", self)
-                edit_action.triggered.connect(lambda: self.edit_project_by_id(project_id))
-                menu.addAction(edit_action)
-
-                delete_action = QAction("Delete Project", self)
-                delete_action.triggered.connect(lambda: self.delete_project_by_id(project_id))
-                menu.addAction(delete_action)
-
-                menu.addSeparator()
-
-                export_md_action = QAction("Export to Markdown...", self)
-                export_md_action.triggered.connect(
-                    lambda: self.export_project_to_markdown_by_id(project_id)
-                )
-                menu.addAction(export_md_action)
-
-                menu.addSeparator()
-
-        new_action = QAction("New Project", self)
-        new_action.triggered.connect(self.create_project)
-        menu.addAction(new_action)
-
-        menu.exec_(self.project_list.viewport().mapToGlobal(position))
-
-    def edit_project_by_id(self, project_id: str):
-        if self.current_project_id != project_id:
-            self.current_project_id = project_id
-            self.current_task_id = None
-            self._reload_preserving_selection(project_id=project_id, task_id=None)
-        self.edit_current_project()
-
-    def delete_project_by_id(self, project_id: str):
-        if self.current_project_id != project_id:
-            self.current_project_id = project_id
-            self.current_task_id = None
-            self._reload_preserving_selection(project_id=project_id, task_id=None)
-        self.delete_current_project()
-
-    def create_task_in_current_project(self):
-        if not self.current_project_id:
-            QMessageBox.warning(self, 'Error', 'Please select a project first')
-            return
-
-        dialog = TaskDialog(self, manager=self.manager, project_id=self.current_project_id)
-        if dialog.exec_() == QDialog.Accepted:
-            data = dialog.get_task_data()
-            if not data['title']:
-                QMessageBox.warning(self, 'Error', 'Task title is required')
-                return
-
-            task = self.manager.create_task(**data)
-            self._reload_preserving_selection(
-                project_id=self.current_project_id, task_id=task.id
-            )
-
-    def edit_current_task(self):
-        if not self.current_task_id:
-            self.status_bar.showMessage('No task selected', 2000)
-            return
-        self.edit_task_by_id(self.current_task_id)
-
-    def delete_current_task(self):
-        if not self.current_task_id:
-            self.status_bar.showMessage('No task selected', 2000)
-            return
-        self.delete_task_by_id(self.current_task_id)
-
     def show_task_context_menu(self, position):
-        item = self.task_list.itemAt(position)
+        item = self.project_view.task_list.itemAt(position)
         menu = QMenu()
 
         if item:
@@ -1366,126 +1199,10 @@ class MainWindow(QMainWindow):
         new_action.triggered.connect(self.create_task_in_current_project)
         menu.addAction(new_action)
 
-        menu.exec_(self.task_list.viewport().mapToGlobal(position))
-
-    def toggle_task_status(self, task_id: str):
-        task = self.manager.get_task(task_id)
-        if not task:
-            return
-
-        task.toggle_complete()
-        self.manager.update_task(task_id, completed=task.completed)
-
-        self._reload_preserving_selection(
-            project_id=self.current_project_id, task_id=task_id
-        )
-
-    def edit_task_by_id(self, task_id: str):
-        task = self.manager.get_task(task_id)
-        if not task:
-            return
-
-        dialog = TaskDialog(self, task=task, manager=self.manager)
-        if dialog.exec_() == QDialog.Accepted:
-            data = dialog.get_task_data()
-            if not data['title']:
-                QMessageBox.warning(self, 'Error', 'Task title is required')
-                return
-
-            self.manager.update_task(task.id, **data)
-            self._reload_preserving_selection(
-                project_id=self.current_project_id, task_id=task_id
-            )
-
-    def delete_task_by_id(self, task_id: str):
-        task = self.manager.get_task(task_id)
-        if not task:
-            return
-
-        snapshot = self._task_snapshot(task_id)
-        self.manager.delete_task(task.id)
-        if self.current_task_id == task.id:
-            self.current_task_id = None
-        self._reload_preserving_selection(
-            project_id=self.current_project_id, task_id=None
-        )
-        self._set_undo(snapshot, f'Task deleted: {self._shorten(task.title)}')
-
-    def clear_completed_tasks_in_current_project(self):
-        if not self.current_project_id:
-            return
-
-        tasks = self.manager.get_tasks_by_project(self.current_project_id)
-        completed_tasks = [task for task in tasks if task.completed]
-
-        if not completed_tasks:
-            self.status_bar.showMessage('No completed tasks to clear', 2000)
-            return
-
-        snapshot = self._tasks_snapshot([task.id for task in completed_tasks])
-        for task in completed_tasks:
-            self.manager.delete_task(task.id)
-
-        self._reload_preserving_selection(
-            project_id=self.current_project_id, task_id=None
-        )
-        self._set_undo(
-            snapshot,
-            f'{len(completed_tasks)} completed tasks cleared'
-        )
-
-    def clear_completed_subtasks_in_current_task(self):
-        if not self.current_task_id:
-            return
-
-        subtasks = self.manager.get_subtasks_by_task(self.current_task_id)
-        completed_subtasks = [subtask for subtask in subtasks if subtask.completed]
-
-        if not completed_subtasks:
-            self.status_bar.showMessage('No completed subtasks to clear', 2000)
-            return
-
-        snapshot = self._subtasks_snapshot([subtask.id for subtask in completed_subtasks])
-        for subtask in completed_subtasks:
-            self.manager.delete_subtask(subtask.id)
-
-        self._reload_preserving_selection(
-            project_id=self.current_project_id, task_id=self.current_task_id
-        )
-        self._set_undo(
-            snapshot,
-            f'{len(completed_subtasks)} completed subtasks cleared'
-        )
-
-    def create_subtask_in_current_task(self):
-        if not self.current_task_id:
-            QMessageBox.warning(self, 'Error', 'Please select a task first')
-            return
-
-        task = self.manager.get_task(self.current_task_id)
-        if not task:
-            return
-
-        dialog = SubTaskDialog(
-            self,
-            manager=self.manager,
-            task_id=task.id,
-            project_id=task.project_id
-        )
-
-        if dialog.exec_() == QDialog.Accepted:
-            data = dialog.get_subtask_data()
-            if not data['title']:
-                QMessageBox.warning(self, 'Error', 'Subtask title is required')
-                return
-
-            self.manager.create_subtask(**data)
-            self._reload_preserving_selection(
-                project_id=self.current_project_id, task_id=self.current_task_id
-            )
+        menu.exec_(self.project_view.task_list.viewport().mapToGlobal(position))
 
     def show_subtask_context_menu(self, position):
-        item = self.subtask_list.itemAt(position)
+        item = self.project_view.inspector.subtask_list.itemAt(position)
         menu = QMenu()
 
         if item:
@@ -1516,59 +1233,42 @@ class MainWindow(QMainWindow):
         new_action.triggered.connect(self.create_subtask_in_current_task)
         menu.addAction(new_action)
 
-        menu.exec_(self.subtask_list.viewport().mapToGlobal(position))
-
-    def toggle_subtask_status(self, subtask_id: str):
-        subtask = self.manager.get_subtask(subtask_id)
-        if not subtask:
-            return
-
-        subtask.toggle_complete()
-        self.manager.update_subtask(subtask_id, completed=subtask.completed)
-
-        self._reload_preserving_selection(
-            project_id=self.current_project_id, task_id=self.current_task_id
+        menu.exec_(
+            self.project_view.inspector.subtask_list.viewport().mapToGlobal(position)
         )
 
-    def edit_subtask_by_id(self, subtask_id: str):
-        subtask = self.manager.get_subtask(subtask_id)
-        if not subtask:
-            return
+    def show_idea_context_menu(self, position):
+        item = self.ideas_view.idea_list.itemAt(position)
+        menu = QMenu()
 
-        dialog = SubTaskDialog(self, subtask=subtask, manager=self.manager)
-        if dialog.exec_() == QDialog.Accepted:
-            data = dialog.get_subtask_data()
-            if not data['title']:
-                QMessageBox.warning(self, 'Error', 'Subtask title is required')
-                return
+        if item:
+            idea_id = item.data(Qt.UserRole)
+            if idea_id:
+                edit_action = QAction("Edit Idea", self)
+                edit_action.triggered.connect(lambda: self.edit_idea_by_id(idea_id))
+                menu.addAction(edit_action)
 
-            self.manager.update_subtask(subtask_id, **data)
-            self._reload_preserving_selection(
-                project_id=self.current_project_id, task_id=self.current_task_id
-            )
+                task_action = QAction("Create Task from Idea...", self)
+                task_action.triggered.connect(lambda: self.create_task_from_idea(idea_id))
+                menu.addAction(task_action)
 
-    def delete_subtask_by_id(self, subtask_id: str):
-        subtask = self.manager.get_subtask(subtask_id)
-        if not subtask:
-            return
+                project_action = QAction("Create Project from Idea...", self)
+                project_action.triggered.connect(lambda: self.create_project_from_idea(idea_id))
+                menu.addAction(project_action)
 
-        snapshot = self._subtask_snapshot(subtask_id)
-        self.manager.delete_subtask(subtask.id)
-        self._reload_preserving_selection(
-            project_id=self.current_project_id, task_id=self.current_task_id
-        )
-        self._set_undo(snapshot, f'Subtask deleted: {self._shorten(subtask.title)}')
+                menu.addSeparator()
 
-    def refresh_view(self):
-        self.manager.load_data()
-        self._reload_preserving_selection(
-            project_id=self.current_project_id, task_id=self.current_task_id
-        )
-        self.status_bar.showMessage('View refreshed', 3000)
+                delete_action = QAction("Delete Idea", self)
+                delete_action.triggered.connect(lambda: self.delete_idea_by_id(idea_id))
+                menu.addAction(delete_action)
 
-    def update_statistics(self):
-        stats = self.manager.get_statistics()
-        self.mini_stats.update_stats(stats)
+                menu.addSeparator()
+
+        new_action = QAction("New Idea", self)
+        new_action.triggered.connect(self.create_idea)
+        menu.addAction(new_action)
+
+        menu.exec_(self.ideas_view.idea_list.viewport().mapToGlobal(position))
 
     def _shorten(self, text: str, limit: int = 48) -> str:
         if not text:
@@ -1653,34 +1353,37 @@ class MainWindow(QMainWindow):
             self.status_bar.showMessage('Nothing to restore', 2000)
             return
 
-        project_id = self.current_project_id
-        task_id = self.current_task_id
+        self._reload_all()
 
         if snapshot.get('projects'):
-            project_id = snapshot['projects'][0]['id']
-            task_id = None
+            self.open_project(snapshot['projects'][0]['id'])
         elif snapshot.get('tasks'):
-            project_id = snapshot['tasks'][0]['project_id']
-            task_id = snapshot['tasks'][0]['id']
+            task_data = snapshot['tasks'][0]
+            self.open_project(task_data['project_id'])
+            self.open_task(task_data['id'])
         elif snapshot.get('subtasks'):
-            task_id = snapshot['subtasks'][0]['task_id']
-            task = self.manager.get_task(task_id)
+            subtask_data = snapshot['subtasks'][0]
+            task = self.manager.get_task(subtask_data['task_id'])
             if task:
-                project_id = task.project_id
-
-        if snapshot.get('ideas'):
+                self.open_project(task.project_id)
+                self.open_task(task.id)
+        elif snapshot.get('ideas'):
             self.current_idea_id = snapshot['ideas'][0]['id']
+            self.show_ideas()
 
-        self._reload_preserving_selection(project_id=project_id, task_id=task_id)
         self.status_bar.showMessage('Restored', 3000)
 
     def _build_palette_items(self):
         items = [
+            {"key": "action:overview", "title": "Overview", "detail": "Show the project overview", "group": "Navigation"},
+            {"key": "action:ideas", "title": "Ideas", "detail": "Open the ideas inbox", "group": "Navigation"},
+            {"key": "action:current_project", "title": "Current Project", "detail": "Open the current or first project", "group": "Navigation"},
             {"key": "action:new_project", "title": "New Project", "detail": "Create a project", "group": "Action"},
             {"key": "action:new_task", "title": "New Task", "detail": "Create a task in the current project", "group": "Action"},
             {"key": "action:new_subtask", "title": "New Subtask", "detail": "Create a subtask in the current task", "group": "Action"},
             {"key": "action:new_idea", "title": "New Idea", "detail": "Capture an idea", "group": "Action"},
             {"key": "action:focus", "title": "Toggle Focus Mode", "detail": "Hide or show the navigation column", "group": "Action"},
+            {"key": "action:stats", "title": "Toggle Statistics", "detail": "Show or hide the global statistics bar", "group": "Action"},
             {"key": "action:export_json", "title": "Export Data", "detail": "Save all data to a JSON file", "group": "Action"},
             {"key": "action:import_json", "title": "Import Data", "detail": "Replace all data from a JSON file", "group": "Action"},
             {"key": "action:export_markdown", "title": "Export Project to Markdown", "detail": "Save the current project as Markdown", "group": "Action"},
@@ -1691,11 +1394,12 @@ class MainWindow(QMainWindow):
         ]
 
         for project in self.manager.get_all_projects():
-            task_count = len(self.manager.get_tasks_by_project(project.id))
+            tasks = self.manager.get_tasks_by_project(project.id)
+            active = sum(1 for task in tasks if not task.completed)
             items.append({
                 "key": f"project:{project.id}",
                 "title": project.name,
-                "detail": f"{task_count} tasks",
+                "detail": f"{active} active | {len(tasks)} tasks",
                 "group": "Project"
             })
 
@@ -1736,49 +1440,36 @@ class MainWindow(QMainWindow):
 
     def _dispatch_palette_key(self, key: str):
         if key.startswith("project:"):
-            project_id = key.split(":", 1)[1]
-            self.current_project_id = project_id
-            self.current_task_id = None
-            self._reload_preserving_selection(project_id=project_id, task_id=None)
+            self.open_project(key.split(":", 1)[1])
             return
 
         if key.startswith("task:"):
-            task_id = key.split(":", 1)[1]
-            task = self.manager.get_task(task_id)
-            if task:
-                self._reset_task_view()
-                self._reload_preserving_selection(
-                    project_id=task.project_id, task_id=task.id
-                )
+            self.open_task(key.split(":", 1)[1])
             return
 
         if key.startswith("subtask:"):
-            subtask_id = key.split(":", 1)[1]
-            subtask = self.manager.get_subtask(subtask_id)
+            subtask = self.manager.get_subtask(key.split(":", 1)[1])
             if subtask:
-                task = self.manager.get_task(subtask.task_id)
-                if task:
-                    self._reset_subtask_view()
-                    self._reload_preserving_selection(
-                        project_id=task.project_id, task_id=task.id
-                    )
-                    self.subtask_list.set_current_id(subtask.id)
+                self.open_task(subtask.task_id)
+                self.project_view.inspector.subtask_list.set_current_id(subtask.id)
             return
 
         if key.startswith("idea:"):
-            idea_id = key.split(":", 1)[1]
-            self.current_idea_id = idea_id
-            self._reload_ideas()
-            self.idea_list.set_current_id(idea_id)
-            self.status_bar.showMessage('Idea selected', 1500)
+            self.current_idea_id = key.split(":", 1)[1]
+            self.show_ideas()
+            self.ideas_view.idea_list.set_current_id(self.current_idea_id)
             return
 
         actions = {
+            "action:overview": self.show_overview,
+            "action:ideas": self.show_ideas,
+            "action:current_project": self.show_current_project,
             "action:new_project": self.create_project,
             "action:new_task": self.create_task_in_current_project,
             "action:new_subtask": self.create_subtask_in_current_task,
             "action:new_idea": self.create_idea,
             "action:focus": self.toggle_focus_mode,
+            "action:stats": self.toggle_statistics,
             "action:export_json": self.export_data,
             "action:import_json": self.import_data,
             "action:export_markdown": self.export_project_to_markdown,
@@ -1791,32 +1482,6 @@ class MainWindow(QMainWindow):
         if action:
             action()
 
-    def _apply_focus_mode(self, enabled: bool):
-        self._focus_mode = enabled
-        self.main_splitter.widget(0).setVisible(not enabled)
-        self.btn_focus_mode.blockSignals(True)
-        self.btn_focus_mode.setChecked(enabled)
-        self.btn_focus_mode.blockSignals(False)
-        self.btn_focus_mode.setText("Exit Focus" if enabled else "Focus")
-
-    def toggle_focus_mode(self):
-        self._apply_focus_mode(not self._focus_mode)
-        self.settings.setValue("focus_mode", self._focus_mode)
-
-    def focus_projects(self):
-        if self._focus_mode:
-            self._apply_focus_mode(False)
-        self.project_list.setFocus()
-        self.status_bar.showMessage('Projects', 1200)
-
-    def focus_project(self):
-        if self.current_project_id:
-            self.project_list.set_current_id(self.current_project_id)
-        self.task_list.setFocus()
-
-    def focus_task(self):
-        self.task_header.setFocus()
-
     def _setting_bool(self, key: str, default: bool = False) -> bool:
         value = self.settings.value(key, default)
         if isinstance(value, bool):
@@ -1828,31 +1493,25 @@ class MainWindow(QMainWindow):
         if geometry:
             self.restoreGeometry(geometry)
 
-        splitters = {
-            "main_splitter": self.main_splitter,
-            "left_splitter": self.left_splitter,
-            "right_splitter": self.right_splitter,
-            "task_subtask_splitter": self.task_subtask_splitter,
-        }
-        for key, splitter in splitters.items():
-            state = self.settings.value(key)
-            if state:
-                splitter.restoreState(state)
+        state = self.settings.value("shell_splitter")
+        if state:
+            self.shell_splitter.restoreState(state)
+        self.shell_splitter.setHandleWidth(2)
 
-        details_visible = self._setting_bool("project_details_visible", False)
-        self.project_progress_widget.set_details_visible(details_visible)
+        state = self.settings.value("project_splitter")
+        if state:
+            self.project_view.content_splitter.restoreState(state)
 
         task_filter = self.settings.value("task_filter", "all")
         if task_filter in ("all", "active", "done", "overdue"):
             self._task_filter = task_filter
-            self.task_filter_bar.set_current(task_filter)
 
         subtask_filter = self.settings.value("subtask_filter", "all")
         if subtask_filter in ("all", "active", "done"):
             self._subtask_filter = subtask_filter
-            self.subtask_filter_bar.set_current(subtask_filter)
 
         self._apply_focus_mode(self._setting_bool("focus_mode", False))
+        self._apply_stats_visibility(self._setting_bool("stats_visible", True))
 
     def _restore_selection_state(self):
         project_id = self.settings.value("current_project_id")
@@ -1869,14 +1528,12 @@ class MainWindow(QMainWindow):
 
     def _save_layout(self):
         self.settings.setValue("window_geometry", self.saveGeometry())
-        self.settings.setValue("main_splitter", self.main_splitter.saveState())
-        self.settings.setValue("left_splitter", self.left_splitter.saveState())
-        self.settings.setValue("right_splitter", self.right_splitter.saveState())
+        self.settings.setValue("shell_splitter", self.shell_splitter.saveState())
         self.settings.setValue(
-            "task_subtask_splitter", self.task_subtask_splitter.saveState()
+            "project_splitter", self.project_view.content_splitter.saveState()
         )
-        self.settings.setValue("project_details_visible", self.project_progress_widget.is_details_visible())
         self.settings.setValue("focus_mode", self._focus_mode)
+        self.settings.setValue("stats_visible", self.stats_bar.isVisible())
         self.settings.setValue("task_filter", self._task_filter)
         self.settings.setValue("subtask_filter", self._subtask_filter)
         self.settings.setValue("current_project_id", self.current_project_id or "")
@@ -1887,6 +1544,23 @@ class MainWindow(QMainWindow):
         super().resizeEvent(event)
         if hasattr(self, 'undo_toast') and self.undo_toast.isVisible():
             self.undo_toast.reposition()
+
+    def refresh_view(self):
+        self.manager.load_data()
+        self._reload_all()
+        self.status_bar.showMessage('View refreshed', 3000)
+
+    def update_statistics(self):
+        stats = self.manager.get_statistics()
+        self.stats_bar.update_stats(stats)
+
+    def toggle_statistics(self):
+        visible = not self.stats_bar.isVisible()
+        self.stats_bar.setVisible(visible)
+        self.settings.setValue("stats_visible", visible)
+
+    def _apply_stats_visibility(self, visible: bool):
+        self.stats_bar.setVisible(visible)
 
     def export_project_to_markdown(self):
         if not self.current_project_id:
@@ -1958,7 +1632,6 @@ class MainWindow(QMainWindow):
 
         try:
             result = self.manager.import_data(file_path)
-
             if not result.get('success'):
                 QMessageBox.critical(
                     self, "Import Error",
@@ -1970,7 +1643,8 @@ class MainWindow(QMainWindow):
             self.current_project_id = None
             self.current_task_id = None
             self.current_idea_id = None
-            self._reload_preserving_selection(project_id=None, task_id=None)
+            self._reload_all()
+            self.show_overview()
 
             items = result.get('imported_items', {})
             message = "Import successful!\n\n"
