@@ -71,6 +71,44 @@ class ProjectManager:
         }
         save_json(self.data_file, data)
 
+    def restore_snapshot(self, snapshot: Dict) -> bool:
+        restored = False
+
+        for project_data in snapshot.get('projects', []):
+            if project_data['id'] not in self.projects:
+                project = Project.from_dict(project_data)
+                self.projects[project.id] = project
+                restored = True
+
+        for task_data in snapshot.get('tasks', []):
+            if task_data['id'] not in self.tasks:
+                task = Task.from_dict(task_data)
+                self.tasks[task.id] = task
+                project = self.get_project(task.project_id)
+                if project and task.id not in project.tasks:
+                    project.tasks.append(task.id)
+                restored = True
+
+        for subtask_data in snapshot.get('subtasks', []):
+            if subtask_data['id'] not in self.subtasks:
+                subtask = SubTask.from_dict(subtask_data)
+                self.subtasks[subtask.id] = subtask
+                task = self.get_task(subtask.task_id)
+                if task and subtask.id not in task.subtasks:
+                    task.subtasks.append(subtask.id)
+                restored = True
+
+        for idea_data in snapshot.get('ideas', []):
+            if idea_data['id'] not in self.ideas:
+                idea = Idea.from_dict(idea_data)
+                self.ideas[idea.id] = idea
+                restored = True
+
+        if restored:
+            self.save_data()
+
+        return restored
+
     def create_project(self, name: str,
                       description: Optional[str] = None,
                       link: Optional[str] = None,
