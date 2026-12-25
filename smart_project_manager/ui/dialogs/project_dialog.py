@@ -46,7 +46,8 @@ def is_valid_link(text: str) -> bool:
 
 class ProjectDialog(QDialog):
 
-    def __init__(self, parent=None, project: Project = None, manager=None):
+    def __init__(self, parent=None, project: Project = None, manager=None,
+                 initial_name: str = None, initial_description: str = None):
         super().__init__(parent)
         self.is_edit_mode = project is not None
         self.project = project
@@ -74,6 +75,8 @@ class ProjectDialog(QDialog):
         self.name_input.setFocus()
         if project:
             self.name_input.setText(project.name)
+        elif initial_name:
+            self.name_input.setText(initial_name)
         self.name_input.textChanged.connect(self.update_name_counter)
         name_layout.addWidget(self.name_input, 0, 1)
 
@@ -127,6 +130,8 @@ class ProjectDialog(QDialog):
         self.desc_input.setPlaceholderText("Enter project description")
         if project and project.description:
             self.desc_input.setText(project.description)
+        elif initial_description:
+            self.desc_input.setText(initial_description)
         self.desc_input.textChanged.connect(self.update_desc_counter)
         desc_layout.addWidget(self.desc_input)
 

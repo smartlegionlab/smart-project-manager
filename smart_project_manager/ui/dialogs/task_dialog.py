@@ -27,12 +27,15 @@ class TaskDialog(QDialog):
     task_updated = pyqtSignal()
 
     def __init__(self, parent=None, task: Task = None,
-                 manager=None, project_id: str = None):
+                 manager=None, project_id: str = None,
+                 initial_title: str = None, initial_description: str = None):
         super().__init__(parent)
         self.is_edit_mode = task is not None
         self.task = task
         self.manager = manager
         self.project_id = project_id if project_id else (task.project_id if task else None)
+        self.initial_title = initial_title or ""
+        self.initial_description = initial_description or ""
 
         self.setWindowTitle('Edit Task' if self.is_edit_mode else 'Create New Task')
         self.setMinimumSize(600, 520)
@@ -76,6 +79,8 @@ class TaskDialog(QDialog):
         self.title_input.setMaxLength(TASK_TITLE_MAX_LENGTH)
         if self.task:
             self.title_input.setText(self.task.title)
+        elif self.initial_title:
+            self.title_input.setText(self.initial_title[:TASK_TITLE_MAX_LENGTH])
         self.title_input.textChanged.connect(self.update_title_counter)
         title_layout.addWidget(self.title_input)
 
@@ -98,6 +103,8 @@ class TaskDialog(QDialog):
         self.desc_input.setPlaceholderText("Enter task description")
         if self.task and self.task.description:
             self.desc_input.setText(self.task.description)
+        elif self.initial_description:
+            self.desc_input.setText(self.initial_description[:TASK_DESCRIPTION_MAX_LENGTH])
         self.desc_input.textChanged.connect(self.update_desc_counter)
         desc_layout.addWidget(self.desc_input)
 
