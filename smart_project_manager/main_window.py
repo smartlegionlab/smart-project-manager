@@ -286,17 +286,6 @@ class MainWindow(QMainWindow):
         self.top_bar.focus_clicked.connect(self.toggle_focus_mode)
         content_layout.addWidget(self.top_bar)
 
-        self.stats_bar = StatisticsWidget(self)
-        self.stats_bar.setObjectName("statsBar")
-        self.stats_bar.setFixedHeight(38)
-        self.stats_bar.setStyleSheet(f"""
-            QWidget#statsBar {{
-                background-color: {theme.SURFACE};
-                border-bottom: 1px solid {theme.BORDER};
-            }}
-        """)
-        content_layout.addWidget(self.stats_bar)
-
         self.stack = QStackedWidget()
         content_layout.addWidget(self.stack, 1)
 
@@ -366,9 +355,22 @@ class MainWindow(QMainWindow):
             QStatusBar {{
                 background-color: {theme.BACKGROUND};
                 color: {theme.TEXT_MUTED};
-                border-top: 1px solid {theme.SURFACE};
+                border-top: 1px solid {theme.BORDER};
+            }}
+            QStatusBar::item {{
+                border: none;
             }}
         """)
+
+        self.stats_bar = StatisticsWidget(self)
+        self.stats_bar.setObjectName("statsBar")
+        self.stats_bar.setFixedHeight(32)
+        self.stats_bar.setStyleSheet(f"""
+            QWidget#statsBar {{
+                background-color: transparent;
+            }}
+        """)
+        self.status_bar.addPermanentWidget(self.stats_bar)
         self.status_bar.showMessage('Ready')
 
     def _on_back(self):

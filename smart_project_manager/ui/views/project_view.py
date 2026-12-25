@@ -7,6 +7,7 @@ from PyQt5.QtWidgets import (
 
 from smart_project_manager.ui import theme
 from smart_project_manager.ui.widgets.filter_chip_bar import FilterChipBar
+from smart_project_manager.ui.widgets.panel_header import PanelHeader
 from smart_project_manager.ui.widgets.project_progress_widget import ProjectProgressWidget
 from smart_project_manager.ui.widgets.quick_add_bar import QuickAddBar
 from smart_project_manager.ui.widgets.task_list_widget import TaskListWidget
@@ -44,6 +45,9 @@ class ProjectView(QWidget):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(20, 12, 20, 16)
         layout.setSpacing(8)
+
+        self.project_header = PanelHeader("PROJECT")
+        layout.addWidget(self.project_header)
 
         self.project_summary = ProjectProgressWidget(self)
         self.project_summary.btn_edit_project.clicked.connect(self.project_edit_requested)

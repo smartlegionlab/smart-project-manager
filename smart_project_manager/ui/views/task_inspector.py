@@ -9,6 +9,7 @@ from PyQt5.QtWidgets import (
 from smart_project_manager.ui import theme
 from smart_project_manager.ui.widgets import common
 from smart_project_manager.ui.widgets.filter_chip_bar import FilterChipBar
+from smart_project_manager.ui.widgets.panel_header import PanelHeader
 from smart_project_manager.ui.widgets.quick_add_bar import QuickAddBar
 from smart_project_manager.ui.widgets.subtask_list_widget import SubtaskListWidget
 
@@ -42,6 +43,9 @@ class TaskInspector(QWidget):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(14, 12, 12, 12)
         layout.setSpacing(8)
+
+        self.section_header = PanelHeader("TASK")
+        layout.addWidget(self.section_header)
 
         top_line = QHBoxLayout()
         top_line.setSpacing(8)
