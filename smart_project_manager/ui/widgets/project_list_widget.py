@@ -7,6 +7,8 @@ from PyQt5.QtWidgets import (
 )
 from PyQt5.QtCore import Qt, QSize, pyqtSignal
 
+from smart_project_manager.ui import theme
+
 
 class ProjectListWidget(QListWidget):
     project_selected = pyqtSignal(str)
@@ -17,27 +19,27 @@ class ProjectListWidget(QListWidget):
         self.currentItemChanged.connect(self.on_current_changed)
 
     def setup_list(self):
-        self.setStyleSheet("""
-            QListWidget {
-                background-color: #1c1f24;
+        self.setStyleSheet(f"""
+            QListWidget {{
+                background-color: {theme.SURFACE};
                 border: none;
                 border-radius: 6px;
                 padding: 4px;
                 outline: 0;
-            }
-            QListWidget::item {
+            }}
+            QListWidget::item {{
                 background-color: transparent;
                 border: none;
                 padding: 0px;
-                margin: 2px;
-            }
-            QListWidget::item:selected {
+                margin: 1px 0px;
+            }}
+            QListWidget::item:selected {{
                 background-color: transparent;
                 border: none;
-            }
-            QListWidget::item:hover:!selected {
+            }}
+            QListWidget::item:hover:!selected {{
                 background-color: transparent;
-            }
+            }}
         """)
         self.setUniformItemSizes(False)
         self.setVerticalScrollMode(QListWidget.ScrollPerPixel)
@@ -76,8 +78,10 @@ class ProjectListWidget(QListWidget):
             widget = QWidget()
             layout = QVBoxLayout(widget)
             layout.setContentsMargins(16, 20, 16, 20)
-            empty_label = QLabel("No projects yet.\nClick + New to create one.")
-            empty_label.setStyleSheet("color: #5a606b; font-size: 12px;")
+            empty_label = QLabel("No projects yet.\nClick + Add to create one.")
+            empty_label.setStyleSheet(
+                f"color: {theme.TEXT_FAINT}; font-size: 12px; background: transparent;"
+            )
             empty_label.setAlignment(Qt.AlignCenter)
             empty_label.setWordWrap(True)
             layout.addWidget(empty_label)
@@ -121,8 +125,8 @@ class ProjectListWidget(QListWidget):
 
         name_label = QLabel(project.name)
         name_label.setStyleSheet(
-            "QLabel { color: #ffffff; font-size: 13px; font-weight: bold; "
-            "background: transparent; padding-bottom: 2px; }"
+            f"QLabel {{ color: {theme.TEXT}; font-size: 13px; font-weight: bold; "
+            f"background: transparent; padding-bottom: 2px; }}"
         )
         name_label.setWordWrap(True)
         name_label.setMinimumHeight(20)
@@ -130,12 +134,12 @@ class ProjectListWidget(QListWidget):
 
         tasks_text = f"{completed_tasks}/{task_count} tasks"
         if task_count > 0 and completed_tasks == task_count:
-            tasks_text += " • done"
+            tasks_text += " done"
 
         tasks_label = QLabel(tasks_text)
         tasks_label.setStyleSheet(
-            "QLabel { color: #4ea1ff; font-size: 11px; font-weight: 600; "
-            "background: transparent; }"
+            f"QLabel {{ color: {theme.ACCENT}; font-size: 11px; font-weight: 600; "
+            f"background: transparent; }}"
         )
         tasks_label.setWordWrap(True)
         text_column.addWidget(tasks_label)
@@ -144,8 +148,8 @@ class ProjectListWidget(QListWidget):
         if created_text:
             date_label = QLabel(f"added {created_text}")
             date_label.setStyleSheet(
-                "QLabel { color: #8b94a3; font-size: 11px; font-style: italic; "
-                "background: transparent; padding-bottom: 2px; }"
+                f"QLabel {{ color: {theme.TEXT_MUTED}; font-size: 10px; font-style: italic; "
+                f"background: transparent; padding-bottom: 2px; }}"
             )
             date_label.setWordWrap(True)
             text_column.addWidget(date_label)
@@ -153,11 +157,11 @@ class ProjectListWidget(QListWidget):
         layout.addLayout(text_column, 1)
 
         if task_count > 0 and completed_tasks == task_count:
-            dot_color = "#4ee09c"
+            dot_color = theme.SUCCESS
         elif completed_tasks > 0:
-            dot_color = "#ffb454"
+            dot_color = theme.WARNING
         else:
-            dot_color = "#3a3f48"
+            dot_color = theme.BORDER_STRONG
 
         dot = QLabel()
         dot.setFixedSize(8, 8)
@@ -188,23 +192,7 @@ class ProjectListWidget(QListWidget):
         return item
 
     def _apply_row_style(self, widget, selected):
-        if selected:
-            widget.setStyleSheet("""
-                QWidget#projectRow {
-                    background-color: #2a6fb0;
-                    border-radius: 4px;
-                }
-            """)
-        else:
-            widget.setStyleSheet("""
-                QWidget#projectRow {
-                    background-color: transparent;
-                    border-radius: 4px;
-                }
-                QWidget#projectRow:hover {
-                    background-color: #23262c;
-                }
-            """)
+        widget.setStyleSheet(theme.row_style("projectRow", selected))
 
     def set_current_id(self, project_id):
         self.blockSignals(True)

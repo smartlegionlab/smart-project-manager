@@ -1,47 +1,76 @@
 # Copyright (©) 2026, Alexander Suvorov. All rights reserved.
-from datetime import datetime
-
+from PyQt5.QtCore import QSize, Qt, pyqtSignal
 from PyQt5.QtWidgets import (
-    QListWidget, QListWidgetItem, QWidget, QHBoxLayout, QLabel, QVBoxLayout
+    QHBoxLayout, QLabel, QListView, QListWidget, QListWidgetItem,
+    QProgressBar, QSizePolicy, QVBoxLayout, QWidget
 )
-from PyQt5.QtCore import Qt, pyqtSignal
+
+from smart_project_manager.ui import theme
+from smart_project_manager.ui.widgets import common
 
 
 class TaskListWidget(QListWidget):
     task_selected = pyqtSignal(str)
+    task_toggled = pyqtSignal(str)
+    task_activated = pyqtSignal(str)
+    task_edit_requested = pyqtSignal(str)
+    task_delete_requested = pyqtSignal(str)
 
     def __init__(self, parent=None):
         super().__init__(parent)
         self.manager = None
         self.setup_list()
         self.currentItemChanged.connect(self.on_current_changed)
+        self.itemDoubleClicked.connect(self.on_item_double_clicked)
 
     def setup_list(self):
-        self.setStyleSheet("""
-            QListWidget {
-                background-color: #1c1f24;
+        self.setStyleSheet(f"""
+            QListWidget {{
+                background-color: {theme.SURFACE};
                 border: none;
                 border-radius: 6px;
                 padding: 4px;
                 outline: 0;
-            }
-            QListWidget::item {
+            }}
+            QListWidget::item {{
                 background-color: transparent;
                 border: none;
                 padding: 0px;
-                margin: 2px;
-            }
-            QListWidget::item:selected {
+                margin: 1px 0px;
+            }}
+            QListWidget::item:selected {{
                 background-color: transparent;
                 border: none;
-            }
-            QListWidget::item:hover:!selected {
+            }}
+            QListWidget::item:hover:!selected {{
                 background-color: transparent;
-            }
+            }}
         """)
         self.setUniformItemSizes(False)
         self.setVerticalScrollMode(QListWidget.ScrollPerPixel)
+        self.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.setVerticalScrollBarPolicy(Qt.ScrollBarAsNeeded)
+        self.setResizeMode(QListView.Adjust)
+        self.setWordWrap(True)
         self.setSpacing(2)
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self._update_item_heights()
+
+    def _update_item_heights(self):
+        width = self.viewport().width() - 8
+        if width <= 0:
+            return
+        for i in range(self.count()):
+            item = self.item(i)
+            widget = self.itemWidget(item)
+            if widget:
+                widget.setFixedWidth(width)
+                height = widget.heightForWidth(width)
+                if height > 0:
+                    item.setSizeHint(QSize(width, height))
+        self.doItemsLayout()
 
     def load_tasks(self, tasks):
         self.blockSignals(True)
@@ -53,9 +82,12 @@ class TaskListWidget(QListWidget):
             widget = QWidget()
             layout = QVBoxLayout(widget)
             layout.setContentsMargins(16, 20, 16, 20)
-            empty_label = QLabel("No tasks yet.\nClick + Add to create one.")
-            empty_label.setStyleSheet("color: #5a606b; font-size: 12px;")
+            empty_label = QLabel("No tasks match this view.\nUse + Add or change the filter.")
+            empty_label.setStyleSheet(
+                f"color: {theme.TEXT_FAINT}; font-size: 12px; background: transparent;"
+            )
             empty_label.setAlignment(Qt.AlignCenter)
+            empty_label.setWordWrap(True)
             layout.addWidget(empty_label)
             empty.setSizeHint(widget.sizeHint())
             self.addItem(empty)
@@ -65,81 +97,98 @@ class TaskListWidget(QListWidget):
                 self._add_task_row(task)
 
         self.blockSignals(False)
+        self._update_item_heights()
 
     def _add_task_row(self, task):
         widget = QWidget()
         widget.setObjectName("taskRow")
         layout = QVBoxLayout(widget)
-        layout.setContentsMargins(12, 8, 12, 8)
-        layout.setSpacing(4)
+        layout.setContentsMargins(10, 7, 8, 7)
+        layout.setSpacing(3)
 
         top_line = QHBoxLayout()
         top_line.setSpacing(8)
 
-        dot = QLabel()
-        dot.setFixedSize(8, 8)
-        if task.completed:
-            dot.setStyleSheet("QLabel { background-color: #4ee09c; border-radius: 4px; }")
-        else:
-            dot.setStyleSheet("QLabel { background-color: #ffb454; border-radius: 4px; }")
-        top_line.addWidget(dot, 0, Qt.AlignTop)
+        checkbox = common.make_checkbox(task.completed, "Toggle task completion")
+        checkbox.clicked.connect(
+            lambda checked, tid=task.id: self.task_toggled.emit(tid)
+        )
+        top_line.addWidget(checkbox, 0, Qt.AlignTop)
 
         title_label = QLabel(task.title)
-        if task.completed:
-            title_label.setStyleSheet(
-                "QLabel { color: #6a7280; font-size: 12px; font-weight: bold; "
-                "text-decoration: line-through; background: transparent; }"
-            )
-        else:
-            title_label.setStyleSheet(
-                "QLabel { color: #ffffff; font-size: 12px; font-weight: bold; "
-                "background: transparent; }"
-            )
-        title_label.setWordWrap(True)
-        top_line.addWidget(title_label, 1)
-
-        priority_text = ["High", "Medium", "Low"][task.priority - 1]
-        priority_color = ["#ff6b6b", "#ffb454", "#4ee09c"][task.priority - 1]
-        priority_label = QLabel(priority_text)
-        priority_label.setStyleSheet(
-            f"QLabel {{ color: {priority_color}; font-size: 9px; font-weight: bold; "
+        title_style = (
+            f"QLabel {{ color: {theme.TEXT_FAINT}; font-size: 12px; font-weight: bold; "
+            f"text-decoration: line-through; background: transparent; }}"
+            if task.completed else
+            f"QLabel {{ color: {theme.TEXT}; font-size: 12px; font-weight: bold; "
             f"background: transparent; }}"
         )
+        title_label.setStyleSheet(title_style)
+        title_label.setWordWrap(True)
+        title_label.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
+        top_line.addWidget(title_label, 1)
+
+        priority_color = theme.PRIORITY_COLORS.get(task.priority, theme.TEXT_MUTED)
+        if task.completed:
+            priority_color = theme.TEXT_FAINT
+        priority_label = common.make_meta_label(
+            theme.PRIORITY_LABELS.get(task.priority, "").upper(),
+            priority_color,
+            10,
+            True
+        )
         top_line.addWidget(priority_label, 0, Qt.AlignTop)
+
+        menu_button = common.make_menu_button(
+            [
+                ("Edit Task", lambda checked=False, tid=task.id: self.task_edit_requested.emit(tid)),
+                ("Delete Task", lambda checked=False, tid=task.id: self.task_delete_requested.emit(tid)),
+            ],
+            "Task actions"
+        )
+        top_line.addWidget(menu_button, 0, Qt.AlignTop)
 
         layout.addLayout(top_line)
 
         bottom_line = QHBoxLayout()
+        bottom_line.setContentsMargins(24, 0, 0, 0)
         bottom_line.setSpacing(10)
+        has_meta = False
 
         if self.manager:
-            progress = self.manager.get_task_progress(task.id)
-            progress_label = QLabel(f"{progress:.0f}%")
-            progress_label.setStyleSheet(
-                "QLabel { color: #4ea1ff; font-size: 9px; font-weight: bold; background: transparent; }"
+            subtasks = self.manager.get_subtasks_by_task(task.id)
+            total = len(subtasks)
+            if total:
+                completed = sum(1 for subtask in subtasks if subtask.completed)
+                progress_label = common.make_meta_label(
+                    f"{completed}/{total}", theme.ACCENT, 11, True
+                )
+                bottom_line.addWidget(progress_label)
+
+                bar = QProgressBar()
+                bar.setTextVisible(False)
+                bar.setFixedSize(48, 4)
+                bar.setRange(0, total)
+                bar.setValue(completed)
+                bar.setStyleSheet(theme.progress_bar_style(theme.ACCENT))
+                bottom_line.addWidget(bar, 0, Qt.AlignVCenter)
+                has_meta = True
+
+        due = common.describe_due(task.due_date, task.completed)
+        if due:
+            due_text, due_color = due
+            due_label = common.make_meta_label(
+                due_text, due_color, 11, due_text.startswith("Overdue")
             )
-            bottom_line.addWidget(progress_label)
+            bottom_line.addWidget(due_label)
+            has_meta = True
 
-        if task.due_date:
-            try:
-                due_date = datetime.fromisoformat(task.due_date).date()
-                due_text = task.due_date
-                if not task.completed and due_date < datetime.now().date():
-                    due_label = QLabel(due_text)
-                    due_label.setStyleSheet(
-                        "QLabel { color: #ff6b6b; font-size: 9px; background: transparent; }"
-                    )
-                else:
-                    due_label = QLabel(due_text)
-                    due_label.setStyleSheet(
-                        "QLabel { color: #7f8794; font-size: 9px; background: transparent; }"
-                    )
-                bottom_line.addWidget(due_label)
-            except Exception:
-                pass
+        if has_meta:
+            bottom_line.addStretch()
+            layout.addLayout(bottom_line)
 
-        bottom_line.addStretch()
-        layout.addLayout(bottom_line)
+        if task.description:
+            widget.setToolTip(task.description)
 
         item = QListWidgetItem()
         item.setData(Qt.UserRole, task.id)
@@ -151,23 +200,7 @@ class TaskListWidget(QListWidget):
         return item
 
     def _apply_row_style(self, widget, selected):
-        if selected:
-            widget.setStyleSheet("""
-                QWidget#taskRow {
-                    background-color: #2a6fb0;
-                    border-radius: 4px;
-                }
-            """)
-        else:
-            widget.setStyleSheet("""
-                QWidget#taskRow {
-                    background-color: transparent;
-                    border-radius: 4px;
-                }
-                QWidget#taskRow:hover {
-                    background-color: #23262c;
-                }
-            """)
+        widget.setStyleSheet(theme.row_style("taskRow", selected))
 
     def set_current_id(self, task_id):
         self.blockSignals(True)
@@ -210,3 +243,26 @@ class TaskListWidget(QListWidget):
             task_id = current.data(Qt.UserRole)
             if task_id:
                 self.task_selected.emit(task_id)
+
+    def on_item_double_clicked(self, item):
+        task_id = item.data(Qt.UserRole)
+        if task_id:
+            self.task_activated.emit(task_id)
+
+    def keyPressEvent(self, event):
+        item = self.currentItem()
+        task_id = item.data(Qt.UserRole) if item else None
+        if task_id:
+            if event.key() == Qt.Key_Space:
+                self.task_toggled.emit(task_id)
+                event.accept()
+                return
+            if event.key() in (Qt.Key_Return, Qt.Key_Enter):
+                self.task_activated.emit(task_id)
+                event.accept()
+                return
+            if event.key() == Qt.Key_Delete:
+                self.task_delete_requested.emit(task_id)
+                event.accept()
+                return
+        super().keyPressEvent(event)

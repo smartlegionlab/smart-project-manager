@@ -3,6 +3,8 @@ from PyQt5.QtWidgets import (
     QWidget, QLabel, QHBoxLayout, QProgressBar
 )
 
+from smart_project_manager.ui import theme
+
 
 class StatisticsWidget(QWidget):
     def __init__(self, parent=None):
@@ -14,15 +16,15 @@ class StatisticsWidget(QWidget):
         layout.setContentsMargins(8, 2, 8, 2)
         layout.setSpacing(18)
 
-        self.projects_label = self._make_stat(layout, "Projects", "#4ea1ff", "0")
-        self.tasks_label = self._make_stat(layout, "Tasks", "#4ee09c", "0/0")
+        self.projects_label = self._make_stat(layout, "Projects", theme.ACCENT, "0")
+        self.tasks_label = self._make_stat(layout, "Tasks", theme.SUCCESS, "0/0")
         self.subtasks_label = self._make_stat(layout, "Subtasks", "#b07ce8", "0/0")
-        self.ideas_label = self._make_stat(layout, "Ideas", "#ffd166", "0")
+        self.ideas_label = self._make_stat(layout, "Ideas", theme.WARNING, "0")
 
         layout.addStretch()
 
         self.tasks_progress_text, self.tasks_progress_bar = self._make_progress(
-            layout, "#4ee09c"
+            layout, theme.SUCCESS
         )
         self.subtasks_progress_text, self.subtasks_progress_bar = self._make_progress(
             layout, "#b07ce8"
@@ -36,13 +38,15 @@ class StatisticsWidget(QWidget):
 
         title_label = QLabel(title)
         title_label.setStyleSheet(
-            f"QLabel {{ color: {color}; font-size: 10px; font-weight: bold; background: transparent; }}"
+            f"QLabel {{ color: {color}; font-size: 10px; font-weight: bold; "
+            f"background: transparent; }}"
         )
         box.addWidget(title_label)
 
         value_label = QLabel(initial_value)
         value_label.setStyleSheet(
-            "QLabel { color: #ffffff; font-size: 11px; font-weight: bold; background: transparent; }"
+            f"QLabel {{ color: {theme.TEXT}; font-size: 11px; font-weight: bold; "
+            f"background: transparent; }}"
         )
         box.addWidget(value_label)
 
@@ -52,24 +56,15 @@ class StatisticsWidget(QWidget):
     def _make_progress(self, parent_layout, color):
         text_label = QLabel("0%")
         text_label.setStyleSheet(
-            f"QLabel {{ color: {color}; font-size: 10px; font-weight: bold; background: transparent; }}"
+            f"QLabel {{ color: {color}; font-size: 10px; font-weight: bold; "
+            f"background: transparent; }}"
         )
         parent_layout.addWidget(text_label)
 
         bar = QProgressBar()
         bar.setTextVisible(False)
         bar.setFixedSize(90, 8)
-        bar.setStyleSheet(f"""
-            QProgressBar {{
-                border: none;
-                border-radius: 4px;
-                background-color: #2a2d33;
-            }}
-            QProgressBar::chunk {{
-                background-color: {color};
-                border-radius: 4px;
-            }}
-        """)
+        bar.setStyleSheet(theme.progress_bar_style(color))
         bar.setValue(0)
         parent_layout.addWidget(bar)
         return text_label, bar

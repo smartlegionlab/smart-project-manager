@@ -1,16 +1,23 @@
 # Copyright (©) 2026, Alexander Suvorov. All rights reserved.
 from datetime import datetime
 
+from PyQt5.QtCore import QSize, Qt, pyqtSignal
 from PyQt5.QtWidgets import (
-    QListWidget, QListWidgetItem, QWidget, QVBoxLayout, QHBoxLayout, QLabel,
-    QListView
+    QHBoxLayout, QLabel, QListView, QListWidget, QListWidgetItem,
+    QSizePolicy, QVBoxLayout, QWidget
 )
-from PyQt5.QtCore import Qt, QSize, pyqtSignal
+
+from smart_project_manager.ui import theme
+from smart_project_manager.ui.widgets import common
 
 
 class IdeaListWidget(QListWidget):
-    idea_activated = pyqtSignal(str)
     idea_selected = pyqtSignal(str)
+    idea_activated = pyqtSignal(str)
+    idea_edit_requested = pyqtSignal(str)
+    idea_delete_requested = pyqtSignal(str)
+    idea_task_requested = pyqtSignal(str)
+    idea_project_requested = pyqtSignal(str)
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -19,27 +26,27 @@ class IdeaListWidget(QListWidget):
         self.itemDoubleClicked.connect(self.on_item_double_clicked)
 
     def setup_list(self):
-        self.setStyleSheet("""
-            QListWidget {
-                background-color: #1c1f24;
+        self.setStyleSheet(f"""
+            QListWidget {{
+                background-color: {theme.SURFACE};
                 border: none;
                 border-radius: 6px;
                 padding: 4px;
                 outline: 0;
-            }
-            QListWidget::item {
+            }}
+            QListWidget::item {{
                 background-color: transparent;
                 border: none;
                 padding: 0px;
-                margin: 2px;
-            }
-            QListWidget::item:selected {
+                margin: 1px 0px;
+            }}
+            QListWidget::item:selected {{
                 background-color: transparent;
                 border: none;
-            }
-            QListWidget::item:hover:!selected {
+            }}
+            QListWidget::item:hover:!selected {{
                 background-color: transparent;
-            }
+            }}
         """)
         self.setUniformItemSizes(False)
         self.setVerticalScrollMode(QListWidget.ScrollPerPixel)
@@ -64,9 +71,8 @@ class IdeaListWidget(QListWidget):
                 widget.setFixedWidth(width)
                 height = widget.heightForWidth(width)
                 if height > 0:
-                    item.setSizeHint(QSize(width, height + 4))
-        self.scheduleDelayedItemsLayout()
-        self.updateGeometries()
+                    item.setSizeHint(QSize(width, height))
+        self.doItemsLayout()
 
     def load_ideas(self, ideas):
         self.blockSignals(True)
@@ -78,8 +84,10 @@ class IdeaListWidget(QListWidget):
             widget = QWidget()
             layout = QVBoxLayout(widget)
             layout.setContentsMargins(16, 20, 16, 20)
-            empty_label = QLabel("No ideas yet.\nClick + Add to capture one.")
-            empty_label.setStyleSheet("color: #5a606b; font-size: 12px;")
+            empty_label = QLabel("No ideas yet.\nType below and press Enter to capture one.")
+            empty_label.setStyleSheet(
+                f"color: {theme.TEXT_FAINT}; font-size: 12px; background: transparent;"
+            )
             empty_label.setAlignment(Qt.AlignCenter)
             empty_label.setWordWrap(True)
             layout.addWidget(empty_label)
@@ -99,25 +107,42 @@ class IdeaListWidget(QListWidget):
         try:
             dt = datetime.fromisoformat(created_at.replace('Z', '+00:00'))
             return dt.strftime("%d %b %Y")
-        except Exception:
+        except (ValueError, TypeError):
             try:
                 return created_at[:10]
-            except Exception:
+            except TypeError:
                 return ""
 
     def _add_idea_row(self, idea):
         widget = QWidget()
         widget.setObjectName("ideaRow")
         layout = QVBoxLayout(widget)
-        layout.setContentsMargins(12, 8, 12, 10)
-        layout.setSpacing(4)
+        layout.setContentsMargins(10, 7, 6, 8)
+        layout.setSpacing(3)
+
+        top_line = QHBoxLayout()
+        top_line.setSpacing(8)
 
         text_label = QLabel(idea.text)
         text_label.setStyleSheet(
-            "QLabel { color: #ffffff; font-size: 12px; background: transparent; }"
+            f"QLabel {{ color: {theme.TEXT}; font-size: 12px; background: transparent; }}"
         )
         text_label.setWordWrap(True)
-        layout.addWidget(text_label)
+        text_label.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
+        top_line.addWidget(text_label, 1, Qt.AlignTop)
+
+        menu_button = common.make_menu_button(
+            [
+                ("Edit Idea", lambda checked=False, iid=idea.id: self.idea_edit_requested.emit(iid)),
+                ("Create Task from Idea", lambda checked=False, iid=idea.id: self.idea_task_requested.emit(iid)),
+                ("Create Project from Idea", lambda checked=False, iid=idea.id: self.idea_project_requested.emit(iid)),
+                ("Delete Idea", lambda checked=False, iid=idea.id: self.idea_delete_requested.emit(iid)),
+            ],
+            "Idea actions"
+        )
+        top_line.addWidget(menu_button, 0, Qt.AlignTop)
+
+        layout.addLayout(top_line)
 
         created_text = self._format_created_at(idea.created_at)
         if created_text:
@@ -126,23 +151,18 @@ class IdeaListWidget(QListWidget):
 
             dot = QLabel()
             dot.setFixedSize(6, 6)
-            dot.setStyleSheet("QLabel { background-color: #ffd166; border-radius: 3px; }")
+            dot.setStyleSheet(
+                f"QLabel {{ background-color: {theme.WARNING}; border-radius: 3px; }}"
+            )
             bottom_line.addWidget(dot, 0, Qt.AlignVCenter)
 
-            date_label = QLabel(created_text)
-            date_label.setStyleSheet(
-                "QLabel { color: #8b94a3; font-size: 10px; font-style: italic; "
-                "background: transparent; }"
-            )
+            date_label = common.make_meta_label(created_text, theme.TEXT_MUTED, 10)
             bottom_line.addWidget(date_label, 0, Qt.AlignVCenter)
             bottom_line.addStretch()
 
             layout.addLayout(bottom_line)
 
-        if created_text:
-            widget.setToolTip(f"{idea.text}\nCreated: {created_text}")
-        else:
-            widget.setToolTip(idea.text)
+        widget.setToolTip(idea.text)
 
         item = QListWidgetItem()
         item.setData(Qt.UserRole, idea.id)
@@ -154,23 +174,7 @@ class IdeaListWidget(QListWidget):
         return item
 
     def _apply_row_style(self, widget, selected):
-        if selected:
-            widget.setStyleSheet("""
-                QWidget#ideaRow {
-                    background-color: #2a6fb0;
-                    border-radius: 4px;
-                }
-            """)
-        else:
-            widget.setStyleSheet("""
-                QWidget#ideaRow {
-                    background-color: transparent;
-                    border-radius: 4px;
-                }
-                QWidget#ideaRow:hover {
-                    background-color: #23262c;
-                }
-            """)
+        widget.setStyleSheet(theme.row_style("ideaRow", selected))
 
     def set_current_id(self, idea_id):
         self.blockSignals(True)
@@ -218,3 +222,17 @@ class IdeaListWidget(QListWidget):
         idea_id = item.data(Qt.UserRole)
         if idea_id:
             self.idea_activated.emit(idea_id)
+
+    def keyPressEvent(self, event):
+        item = self.currentItem()
+        idea_id = item.data(Qt.UserRole) if item else None
+        if idea_id:
+            if event.key() in (Qt.Key_Return, Qt.Key_Enter):
+                self.idea_activated.emit(idea_id)
+                event.accept()
+                return
+            if event.key() == Qt.Key_Delete:
+                self.idea_delete_requested.emit(idea_id)
+                event.accept()
+                return
+        super().keyPressEvent(event)

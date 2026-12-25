@@ -2,6 +2,8 @@
 from PyQt5.QtWidgets import QWidget, QHBoxLayout, QLabel
 from PyQt5.QtGui import QFont
 
+from smart_project_manager.ui import theme
+
 
 class PanelHeader(QWidget):
     def __init__(self, title: str, parent=None):
@@ -17,7 +19,7 @@ class PanelHeader(QWidget):
         font.setBold(True)
         font.setLetterSpacing(QFont.AbsoluteSpacing, 1.2)
         self.title_label.setFont(font)
-        self.title_label.setStyleSheet("color: #7f8794;")
+        self.title_label.setStyleSheet(f"color: {theme.TEXT_MUTED};")
 
         layout.addWidget(self.title_label)
         layout.addStretch()

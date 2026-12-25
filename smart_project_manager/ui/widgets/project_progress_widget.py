@@ -1,213 +1,174 @@
 # Copyright (©) 2026, Alexander Suvorov. All rights reserved.
 from datetime import datetime
 
-from PyQt5.QtCore import Qt
+from PyQt5.QtCore import Qt, pyqtSignal
 from PyQt5.QtWidgets import (
-    QFrame, QLabel, QVBoxLayout, QHBoxLayout, QPushButton, QSizePolicy
+    QFrame, QGridLayout, QHBoxLayout, QLabel, QProgressBar,
+    QPushButton, QSizePolicy, QVBoxLayout, QWidget
 )
+
+from smart_project_manager.ui import theme
 
 
 class ProjectProgressWidget(QFrame):
+    details_toggled = pyqtSignal(bool)
+
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setObjectName("projectCard")
-        self.setStyleSheet("""
-            QFrame#projectCard {
-                background-color: #1c1f24;
+        self.setStyleSheet(f"""
+            QFrame#projectCard {{
+                background-color: {theme.SURFACE};
                 border: none;
                 border-radius: 6px;
-            }
+            }}
         """)
         self.setup_ui()
         self.show_empty()
 
     def setup_ui(self):
         layout = QVBoxLayout(self)
-        layout.setSpacing(12)
-        layout.setContentsMargins(18, 16, 18, 16)
+        layout.setSpacing(8)
+        layout.setContentsMargins(16, 12, 16, 12)
 
         top_line = QHBoxLayout()
-        top_line.setSpacing(16)
+        top_line.setSpacing(8)
 
-        title_column = QVBoxLayout()
-        title_column.setSpacing(4)
-
-        self.project_name_label = QLabel("--")
+        self.project_name_label = QLabel("No project selected")
         self.project_name_label.setStyleSheet(
-            "QLabel { font-size: 20px; font-weight: bold; color: #ffffff; background: transparent; }"
+            f"QLabel {{ font-size: 17px; font-weight: bold; color: {theme.TEXT}; "
+            f"background: transparent; }}"
         )
         self.project_name_label.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
         self.project_name_label.setMinimumWidth(0)
         self.project_name_label.setWordWrap(True)
-        title_column.addWidget(self.project_name_label)
+        top_line.addWidget(self.project_name_label, 1)
 
-        self.project_author_label = QLabel("")
-        self.project_author_label.setStyleSheet(
-            "QLabel { font-size: 11px; color: #b8bec7; background: transparent; }"
-        )
-        self.project_author_label.setWordWrap(True)
-        self.project_author_label.setSizePolicy(
-            QSizePolicy.Ignored, QSizePolicy.Preferred
-        )
-        self.project_author_label.setMinimumWidth(0)
-        title_column.addWidget(self.project_author_label)
+        self.project_status_badge = QLabel("")
+        self.project_status_badge.setAlignment(Qt.AlignCenter)
+        self.project_status_badge.setStyleSheet(theme.badge_style(theme.BORDER_STRONG))
+        top_line.addWidget(self.project_status_badge, 0, Qt.AlignTop)
 
-        self.project_description_label = QLabel("--")
-        self.project_description_label.setStyleSheet(
-            "QLabel { font-size: 12px; color: #8b94a3; background: transparent; }"
-        )
-        self.project_description_label.setWordWrap(True)
-        self.project_description_label.setSizePolicy(
-            QSizePolicy.Ignored, QSizePolicy.Preferred
-        )
-        self.project_description_label.setMinimumWidth(0)
-        title_column.addWidget(self.project_description_label)
+        self.btn_edit_project = self._make_button("Edit", "warning")
+        top_line.addWidget(self.btn_edit_project, 0, Qt.AlignTop)
 
-        self.project_link_label = QLabel("")
-        self.project_link_label.setStyleSheet(
-            "QLabel { font-size: 11px; background: transparent; }"
+        self.btn_delete_project = self._make_button("Delete", "danger")
+        top_line.addWidget(self.btn_delete_project, 0, Qt.AlignTop)
+
+        self.btn_details = self._make_button("Details", "neutral")
+        self.btn_details.setCheckable(True)
+        self.btn_details.toggled.connect(self._on_details_toggled)
+        top_line.addWidget(self.btn_details, 0, Qt.AlignTop)
+
+        layout.addLayout(top_line)
+
+        progress_line = QHBoxLayout()
+        progress_line.setSpacing(10)
+
+        self.progress_bar = QProgressBar()
+        self.progress_bar.setTextVisible(False)
+        self.progress_bar.setFixedHeight(6)
+        self.progress_bar.setRange(0, 100)
+        self.progress_bar.setStyleSheet(theme.progress_bar_style(theme.SUCCESS))
+        self.progress_bar.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
+        progress_line.addWidget(self.progress_bar, 1)
+
+        self.project_progress_label = QLabel("0%")
+        self.project_progress_label.setStyleSheet(
+            f"QLabel {{ color: {theme.SUCCESS}; font-size: 12px; font-weight: bold; "
+            f"background: transparent; }}"
         )
+        self.project_progress_label.setFixedWidth(38)
+        progress_line.addWidget(self.project_progress_label)
+
+        self.project_counts_label = QLabel("")
+        self.project_counts_label.setStyleSheet(
+            f"QLabel {{ color: {theme.TEXT_MUTED}; font-size: 11px; background: transparent; }}"
+        )
+        progress_line.addWidget(self.project_counts_label)
+
+        layout.addLayout(progress_line)
+
+        self.details_panel = QWidget()
+        self.details_panel.setVisible(False)
+        details_layout = QGridLayout(self.details_panel)
+        details_layout.setContentsMargins(0, 6, 0, 0)
+        details_layout.setHorizontalSpacing(16)
+        details_layout.setVerticalSpacing(4)
+        details_layout.setColumnStretch(1, 1)
+        details_layout.setColumnStretch(3, 1)
+
+        self.project_author_label = self._make_detail_value("")
+        self.project_link_label = self._make_detail_value("")
         self.project_link_label.setOpenExternalLinks(True)
         self.project_link_label.setTextFormat(Qt.RichText)
         self.project_link_label.setTextInteractionFlags(Qt.TextBrowserInteraction)
-        self.project_link_label.setWordWrap(True)
-        self.project_link_label.setSizePolicy(
-            QSizePolicy.Ignored, QSizePolicy.Preferred
+        self.project_created_label = self._make_detail_value("--")
+        self.project_updated_label = self._make_detail_value("--")
+
+        details_layout.addWidget(self._make_detail_title("AUTHOR"), 0, 0)
+        details_layout.addWidget(self.project_author_label, 0, 1)
+        details_layout.addWidget(self._make_detail_title("LINK"), 0, 2)
+        details_layout.addWidget(self.project_link_label, 0, 3)
+        details_layout.addWidget(self._make_detail_title("CREATED"), 1, 0)
+        details_layout.addWidget(self.project_created_label, 1, 1)
+        details_layout.addWidget(self._make_detail_title("UPDATED"), 1, 2)
+        details_layout.addWidget(self.project_updated_label, 1, 3)
+
+        details_layout.addWidget(self._make_detail_title("DESCRIPTION"), 2, 0)
+        self.project_description_label = self._make_detail_value("")
+        self.project_description_label.setWordWrap(True)
+        details_layout.addWidget(self.project_description_label, 2, 1, 1, 3)
+
+        layout.addWidget(self.details_panel)
+
+    def _make_button(self, text: str, role: str) -> QPushButton:
+        button = QPushButton(text)
+        button.setCursor(Qt.PointingHandCursor)
+        button.setFlat(True)
+        button.setStyleSheet(theme.flat_button_style(role))
+        return button
+
+    def _make_detail_title(self, text: str) -> QLabel:
+        label = QLabel(text)
+        label.setStyleSheet(
+            f"QLabel {{ color: {theme.TEXT_FAINT}; font-size: 9px; font-weight: bold; "
+            f"background: transparent; }}"
         )
-        self.project_link_label.setMinimumWidth(0)
-        self.project_link_label.setVisible(False)
-        title_column.addWidget(self.project_link_label)
+        label.setAlignment(Qt.AlignLeft | Qt.AlignTop)
+        return label
 
-        top_line.addLayout(title_column, 1)
-
-        right_column = QVBoxLayout()
-        right_column.setSpacing(8)
-        right_column.setAlignment(Qt.AlignRight | Qt.AlignTop)
-
-        self.project_status_badge = QLabel("--")
-        self.project_status_badge.setStyleSheet("""
-            QLabel {
-                background-color: #3a3f48;
-                color: #ffffff;
-                padding: 4px 12px;
-                border-radius: 10px;
-                font-weight: bold;
-                font-size: 10px;
-                min-width: 90px;
-                max-width: 90px;
-            }
-        """)
-        self.project_status_badge.setAlignment(Qt.AlignCenter)
-        right_column.addWidget(self.project_status_badge, 0, Qt.AlignRight)
-
-        buttons_line = QHBoxLayout()
-        buttons_line.setSpacing(6)
-        buttons_line.setAlignment(Qt.AlignRight)
-
-        self.btn_edit_project = self._make_button(
-            "Edit", "#FFC107", "#FFA000", "#000000"
+    def _make_detail_value(self, text: str) -> QLabel:
+        label = QLabel(text)
+        label.setStyleSheet(
+            f"QLabel {{ color: {theme.TEXT_SECONDARY}; font-size: 11px; "
+            f"background: transparent; }}"
         )
-        buttons_line.addWidget(self.btn_edit_project)
+        label.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
+        label.setMinimumWidth(0)
+        return label
 
-        self.btn_delete_project = self._make_button(
-            "Delete", "#e74c3c", "#c0392b", "#ffffff"
-        )
-        buttons_line.addWidget(self.btn_delete_project)
+    def _on_details_toggled(self, visible: bool):
+        self.details_panel.setVisible(visible)
+        self.btn_details.setText("Hide details" if visible else "Details")
+        self.details_toggled.emit(visible)
 
-        right_column.addLayout(buttons_line)
+    def set_details_visible(self, visible: bool):
+        self.btn_details.blockSignals(True)
+        self.btn_details.setChecked(visible)
+        self.btn_details.blockSignals(False)
+        self.btn_details.setText("Hide details" if visible else "Details")
+        self.details_panel.setVisible(visible)
 
-        top_line.addLayout(right_column)
-        layout.addLayout(top_line)
-
-        tiles_line = QHBoxLayout()
-        tiles_line.setSpacing(8)
-
-        self.project_tasks_total = self._make_tile(
-            tiles_line, "Tasks", "#4ea1ff", "0/0"
-        )
-        self.project_subtasks_total = self._make_tile(
-            tiles_line, "Subtasks", "#b07ce8", "0/0"
-        )
-        self.project_progress_text = self._make_tile(
-            tiles_line, "Progress", "#4ee09c", "0%"
-        )
-        self.project_created_label = self._make_tile(
-            tiles_line, "Created", "#ffcc66", "--"
-        )
-        self.project_updated_label = self._make_tile(
-            tiles_line, "Updated", "#ff8a80", "--"
-        )
-
-        layout.addLayout(tiles_line)
-
-    def _make_button(self, text, bg, bg_hover, fg):
-        btn = QPushButton(text)
-        btn.setCursor(Qt.PointingHandCursor)
-        btn.setFlat(True)
-        btn.setStyleSheet(f"""
-            QPushButton {{
-                background-color: {bg};
-                color: {fg};
-                font-weight: bold;
-                font-size: 11px;
-                padding: 5px 14px;
-                border: none;
-                border-radius: 4px;
-            }}
-            QPushButton:hover {{
-                background-color: {bg_hover};
-            }}
-            QPushButton:pressed {{
-                background-color: #23262c;
-            }}
-            QPushButton:disabled {{
-                background-color: #2a2d33;
-                color: #5a606b;
-            }}
-        """)
-        return btn
-
-    def _make_tile(self, parent_layout, title, accent, initial_value):
-        tile = QFrame()
-        tile.setObjectName("statTile")
-        tile.setStyleSheet("""
-            QFrame#statTile {
-                background-color: #23262c;
-                border: none;
-                border-radius: 6px;
-            }
-        """)
-        tile.setMinimumHeight(64)
-        tile.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
-
-        tile_layout = QVBoxLayout(tile)
-        tile_layout.setContentsMargins(12, 8, 12, 8)
-        tile_layout.setSpacing(2)
-
-        title_label = QLabel(title.upper())
-        title_label.setStyleSheet(
-            f"QLabel {{ color: {accent}; font-size: 9px; font-weight: bold; "
-            f"letter-spacing: 1px; background: transparent; }}"
-        )
-        tile_layout.addWidget(title_label)
-
-        value_label = QLabel(initial_value)
-        value_label.setStyleSheet(
-            "QLabel { color: #ffffff; font-size: 16px; font-weight: bold; "
-            "background: transparent; }"
-        )
-        value_label.setWordWrap(False)
-        tile_layout.addWidget(value_label)
-
-        parent_layout.addWidget(tile, 1)
-        return value_label
+    def is_details_visible(self) -> bool:
+        return self.details_panel.isVisible()
 
     def _format_link_html(self, link: str) -> str:
         display = link
         if len(display) > 60:
             display = display[:57] + "..."
         return (
-            f"<a href='{link}' style='color: #4ea1ff; text-decoration: none;'>"
+            f"<a href='{link}' style='color: {theme.ACCENT}; text-decoration: none;'>"
             f"{display}</a>"
         )
 
@@ -217,44 +178,32 @@ class ProjectProgressWidget(QFrame):
         try:
             dt = datetime.fromisoformat(date_str.replace('Z', '+00:00'))
             return dt.strftime("%d %b %Y")
-        except Exception:
+        except (ValueError, TypeError):
             try:
                 return date_str[:10]
-            except Exception:
+            except TypeError:
                 return "--"
 
     def show_empty(self):
         self.project_name_label.setText("No project selected")
         self.project_name_label.setStyleSheet(
-            "QLabel { font-size: 20px; font-weight: bold; color: #6a7280; "
-            "background: transparent; }"
+            f"QLabel {{ font-size: 17px; font-weight: bold; color: {theme.TEXT_FAINT}; "
+            f"background: transparent; }}"
         )
-        self.project_author_label.setText("")
-        self.project_description_label.setText(
-            "Pick a project from the list on the left, or create a new one."
-        )
-        self.project_description_label.setStyleSheet(
-            "QLabel { font-size: 12px; color: #5a606b; background: transparent; }"
-        )
-        self.project_link_label.setText("")
-        self.project_link_label.setVisible(False)
         self.project_status_badge.setText("")
-        self.project_status_badge.setStyleSheet("""
-            QLabel {
-                background-color: transparent;
-                color: transparent;
-                padding: 0px;
-                min-width: 90px;
-                max-width: 90px;
-            }
-        """)
-        self.project_tasks_total.setText("0/0")
-        self.project_subtasks_total.setText("0/0")
-        self.project_progress_text.setText("0%")
+        self.project_status_badge.setStyleSheet(theme.badge_style("transparent"))
+        self.project_progress_label.setText("0%")
+        self.project_counts_label.setText("Select a project to see its summary")
+        self.progress_bar.setValue(0)
+        self.project_author_label.setText("--")
+        self.project_link_label.setText("--")
         self.project_created_label.setText("--")
         self.project_updated_label.setText("--")
+        self.project_description_label.setText("")
         self.btn_edit_project.setEnabled(False)
         self.btn_delete_project.setEnabled(False)
+        self.btn_details.setEnabled(False)
+        self.set_details_visible(False)
 
     def update_progress(self, project, manager):
         if not project:
@@ -263,46 +212,24 @@ class ProjectProgressWidget(QFrame):
 
         self.btn_edit_project.setEnabled(True)
         self.btn_delete_project.setEnabled(True)
+        self.btn_details.setEnabled(True)
 
         self.project_name_label.setText(project.name)
         self.project_name_label.setStyleSheet(
-            "QLabel { font-size: 20px; font-weight: bold; color: #ffffff; "
-            "background: transparent; }"
+            f"QLabel {{ font-size: 17px; font-weight: bold; color: {theme.TEXT}; "
+            f"background: transparent; }}"
         )
 
-        if project.author:
-            self.project_author_label.setText(f"Author: {project.author}")
-            self.project_author_label.setStyleSheet(
-                "QLabel { font-size: 11px; color: #b8bec7; background: transparent; }"
-            )
-        else:
-            self.project_author_label.setText("Author: Not specified")
-            self.project_author_label.setStyleSheet(
-                "QLabel { font-size: 11px; color: #5a606b; font-style: italic; "
-                "background: transparent; }"
-            )
-
-        if project.description:
-            self.project_description_label.setText(project.description)
-            self.project_description_label.setStyleSheet(
-                "QLabel { font-size: 12px; color: #8b94a3; background: transparent; }"
-            )
-        else:
-            self.project_description_label.setText("No description")
-            self.project_description_label.setStyleSheet(
-                "QLabel { font-size: 12px; color: #5a606b; font-style: italic; "
-                "background: transparent; }"
-            )
-
+        self.project_author_label.setText(project.author or "Not specified")
         if project.link:
-            self.project_link_label.setText(
-                f"Link: {self._format_link_html(project.link)}"
-            )
-            self.project_link_label.setVisible(True)
+            self.project_link_label.setText(self._format_link_html(project.link))
             self.project_link_label.setToolTip(project.link)
         else:
-            self.project_link_label.setText("")
-            self.project_link_label.setVisible(False)
+            self.project_link_label.setText("Not specified")
+
+        self.project_created_label.setText(self._format_date(project.created_at))
+        self.project_updated_label.setText(self._format_date(project.updated_at))
+        self.project_description_label.setText(project.description or "No description")
 
         tasks = manager.get_tasks_by_project(project.id)
         total_tasks = len(tasks)
@@ -310,47 +237,31 @@ class ProjectProgressWidget(QFrame):
 
         total_subtasks = 0
         completed_subtasks = 0
-
         for task in tasks:
             subtasks = manager.get_subtasks_by_task(task.id)
             total_subtasks += len(subtasks)
             completed_subtasks += sum(1 for subtask in subtasks if subtask.completed)
 
         progress = manager.get_project_progress(project.id)
-        self.project_progress_text.setText(f"{progress:.0f}%")
+        self.progress_bar.setValue(int(round(progress)))
+        self.project_progress_label.setText(f"{progress:.0f}%")
+        self.project_counts_label.setText(
+            f"{completed_tasks}/{total_tasks} tasks   |   "
+            f"{completed_subtasks}/{total_subtasks} subtasks"
+        )
 
         if progress == 100:
             status_text = "Completed"
-            status_color = "#2e7d32"
         elif progress > 70:
             status_text = "In Progress"
-            status_color = "#2a8f5e"
         elif progress > 30:
             status_text = "Active"
-            status_color = "#2a6fb0"
         elif progress > 0:
             status_text = "Started"
-            status_color = "#b07a1e"
         else:
             status_text = "Not Started"
-            status_color = "#3a3f48"
 
         self.project_status_badge.setText(status_text)
-        self.project_status_badge.setStyleSheet(f"""
-            QLabel {{
-                background-color: {status_color};
-                color: #ffffff;
-                padding: 4px 12px;
-                border-radius: 10px;
-                font-weight: bold;
-                font-size: 10px;
-                min-width: 90px;
-                max-width: 90px;
-            }}
-        """)
-
-        self.project_tasks_total.setText(f"{completed_tasks}/{total_tasks}")
-        self.project_subtasks_total.setText(f"{completed_subtasks}/{total_subtasks}")
-
-        self.project_created_label.setText(self._format_date(project.created_at))
-        self.project_updated_label.setText(self._format_date(project.updated_at))
+        self.project_status_badge.setStyleSheet(
+            theme.badge_style(theme.PROJECT_STATUS_COLORS[status_text])
+        )
